@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-10-24",
+  "updatedAt": "2026-12-13",
   "note": "주기 판매 컬렉션의 판매 회차. 상품은 items.json 에서 \"collection\": <id> 로 가리킨다. 다음 회차가 공지되면 scripts/add_collection_run.py 로 회차 하나만 추가한다. 규칙은 PRICE_VERIFICATION.md 10절.",
   "collections": {
     "boss": {
@@ -20,6 +20,13 @@
           "notice": 621,
           "title": "메이플스토리 보스 컬렉션",
           "sourceUrl": "https://maplestory.nexon.com/News/CashShop/EndOfSale/621"
+        },
+        {
+          "startAt": "2026-12-17T10:00:00+09:00",
+          "endAt": "2027-03-17T23:59:00+09:00",
+          "notice": null,
+          "title": "메이플스토리 보스 컬렉션",
+          "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
         }
       ],
       "note": "회차 중간 추가: 591(01-15)·599(02-12) 보스 컬렉션 패키지, 640(08-20) 보스 패키지(벨로나 추가). 구성원은 2026-06-18 회차 공지 이미지로 확인했다."
@@ -41,6 +48,13 @@
           "notice": 622,
           "title": "전 직업 일러스트 컬렉션 헤어 쿠폰",
           "sourceUrl": "https://maplestory.nexon.com/News/CashShop/EndOfSale/622"
+        },
+        {
+          "startAt": "2026-12-17T10:00:00+09:00",
+          "endAt": "2027-03-17T23:59:00+09:00",
+          "notice": null,
+          "title": "전 직업 일러스트 컬렉션 헤어 쿠폰",
+          "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
         }
       ]
     },
@@ -61,6 +75,13 @@
           "notice": 627,
           "title": "전 직업 일러스트 컬렉션 : 모험가",
           "sourceUrl": "https://maplestory.nexon.com/News/CashShop/EndOfSale/627"
+        },
+        {
+          "startAt": "2026-12-17T10:00:00+09:00",
+          "endAt": "2027-03-17T23:59:00+09:00",
+          "notice": null,
+          "title": "전 직업 일러스트 컬렉션 : 모험가",
+          "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
         }
       ]
     },
@@ -81,6 +102,13 @@
           "notice": 626,
           "title": "전 직업 일러스트 컬렉션 : 시그너스 & 영웅",
           "sourceUrl": "https://maplestory.nexon.com/News/CashShop/EndOfSale/626"
+        },
+        {
+          "startAt": "2026-12-17T10:00:00+09:00",
+          "endAt": "2027-03-17T23:59:00+09:00",
+          "notice": null,
+          "title": "전 직업 일러스트 컬렉션 : 시그너스 & 영웅",
+          "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
         }
       ]
     },
@@ -101,6 +129,13 @@
           "notice": 625,
           "title": "전 직업 일러스트 컬렉션 : 데몬 & 레지스탕스",
           "sourceUrl": "https://maplestory.nexon.com/News/CashShop/EndOfSale/625"
+        },
+        {
+          "startAt": "2026-12-17T10:00:00+09:00",
+          "endAt": "2027-03-17T23:59:00+09:00",
+          "notice": null,
+          "title": "전 직업 일러스트 컬렉션 : 데몬 & 레지스탕스",
+          "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
         }
       ]
     },
@@ -121,6 +156,13 @@
           "notice": 624,
           "title": "전 직업 일러스트 컬렉션 : 노바 & 레프",
           "sourceUrl": "https://maplestory.nexon.com/News/CashShop/EndOfSale/624"
+        },
+        {
+          "startAt": "2026-12-17T10:00:00+09:00",
+          "endAt": "2027-03-17T23:59:00+09:00",
+          "notice": null,
+          "title": "전 직업 일러스트 컬렉션 : 노바 & 레프",
+          "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
         }
       ]
     },
@@ -141,9 +183,30 @@
           "notice": 623,
           "title": "전 직업 일러스트 컬렉션 : 키네시스&제로&아니마",
           "sourceUrl": "https://maplestory.nexon.com/News/CashShop/EndOfSale/623"
+        },
+        {
+          "startAt": "2026-12-17T10:00:00+09:00",
+          "endAt": "2027-03-17T23:59:00+09:00",
+          "notice": null,
+          "title": "전 직업 일러스트 컬렉션 : 키네시스 & 제로 & 아니마",
+          "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
         }
       ],
       "note": "2025-12-18 회차 이름은 「프렌즈 월드 & 초월자」라 아니마가 들어 있었는지 확인하지 못했다."
+    },
+    "illust-mazok": {
+      "name": "전 직업 일러스트 컬렉션 : 마족",
+      "recurring": true,
+      "runs": [
+        {
+          "startAt": "2026-12-17T10:00:00+09:00",
+          "endAt": "2027-03-17T23:59:00+09:00",
+          "notice": null,
+          "title": "전 직업 일러스트 컬렉션 : 마족",
+          "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
+        }
+      ],
+      "note": "2026-12-17 회차에 처음 나온다(마족 레테 패키지). 본서버 공지가 다른 직업군과 묶여 나오면 그 컬렉션으로 옮긴다."
     },
     "boutique-gift": {
       "name": "부티크 기프트",
