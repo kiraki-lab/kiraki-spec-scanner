@@ -12,6 +12,7 @@
     python scripts/add_collection_run.py illust-adventurer \\
         --start 2026-12-17T10:00 --end 2027-03-17T23:59 --notice 660 \\
         --title "전 직업 일러스트 컬렉션 : 모험가"            # 미리보기
+    python scripts/add_collection_run.py ... --confirm              # 공지 번호가 비어 있는 회차 확정
     python scripts/add_collection_run.py ... --apply                # 실제 반영
 
 전 직업 일러스트 컬렉션은 공지가 그룹별로 다섯 개 나오므로 다섯 번 돌린다.
@@ -81,12 +82,19 @@ def main():
     runs = cs[cid].setdefault('runs', [])
     if not isinstance(runs, list):
         sys.exit('%s 의 runs 가 목록이 아니다. collections.json 을 먼저 고친다' % cid)
+    pending = None
+    if '--confirm' in argv:
+        candidates = [r for r in runs if isinstance(r, dict) and 'notice' in r and r['notice'] is None]
+        if len(candidates) != 1:
+            sys.exit('%s 의 notice 가 null 인 회차가 %d개다. 딱 한 개일 때만 확정할 수 있다' % (cid, len(candidates)))
+        pending = candidates[0]
+    others = [r for r in runs if pending is None or r is not pending]
     # 공지 번호 중복은 회차를 읽을 수 있든 없든 먼저 본다.
-    for r in runs:
+    for r in others:
         if isinstance(r, dict) and r.get('notice') == notice:
             sys.exit('같은 공지 번호의 회차가 이미 있다: %d' % notice)
     # 못 읽는 회차가 하나라도 있으면 겹침을 판단할 수 없으므로 손대지 않는다.
-    for r in runs:
+    for r in others:
         span = window_span(r, True)
         if span is None:
             sys.exit('기존 회차를 읽을 수 없다: %r  collections.json 을 먼저 고친다' % (r,))
@@ -98,12 +106,21 @@ def main():
            'title': opt(argv, '--title', cs[cid].get('name')),
            'sourceUrl': NOTICE_URL % notice}
     print('컬렉션 %s (%s)' % (cid, cs[cid].get('name')))
-    print('  + 회차 %s ~ %s  공지 %d' % (start, end, notice))
-    print('  이 회차로 판매 상태가 바뀌는 상품 %d개' % len(members.get(cid, [])))
+    if pending is not None:
+        if (pending.get('startAt'), pending.get('endAt')) != (start, end):
+            print('  기간 %s ~ %s → %s ~ %s' % (pending.get('startAt'), pending.get('endAt'), start, end))
+        print('  회차 확정 %s ~ %s  공지 %d  %s' % (start, end, notice, new['title']))
+        print('  %s' % new['sourceUrl'])
+    else:
+        print('  + 회차 %s ~ %s  공지 %d' % (start, end, notice))
+    print('  이 회차에 속한 상품 %d개' % len(members.get(cid, [])))
     if '--apply' not in argv:
         print('\n미리보기다. 맞으면 --apply 를 붙여 다시 실행한다.')
         return
-    runs.append(new)
+    if pending is not None:
+        pending.update(new)
+    else:
+        runs.append(new)
     runs.sort(key=lambda r: r.get('startAt') or '')
     doc['updatedAt'] = datetime.now().astimezone().isoformat(timespec='seconds')
     io.open(COLLECTIONS, 'w', encoding='utf-8', newline='\n').write(

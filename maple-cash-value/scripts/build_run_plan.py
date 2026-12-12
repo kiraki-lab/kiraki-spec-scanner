@@ -61,7 +61,7 @@ def main():
     checks = []
     if os.path.exists(CHECKS):
         checks = [c for c in json.load(open(CHECKS, encoding='utf-8'))['items']
-                  if c.get('status') == 'pending']
+                  if c.get('status') == 'pending' and (c.get('nextCheckAt') or '')[:10] <= base]
 
     # 큐 순서 그대로 걷는다. 한 품목의 두 축은 붙여 둔다 — 같은 화면에서
     # 매물 탭과 시세 탭을 이어 보는 것이 탭 전환보다 싸다.

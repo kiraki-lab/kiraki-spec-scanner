@@ -304,7 +304,7 @@ input:focus, select:focus { outline: 2px solid var(--accent-text); outline-offse
   width: 100%; padding: 12px 0; border: 0; background: none; color: inherit; text-align: left;
 }
 .list-row-main:hover .item-name { color: var(--accent-text); }
-#waiting-rows .list-row-main { grid-template-columns: 76px minmax(0, 1fr) 84px 72px 118px 14px; }
+#waiting-rows .list-row-main, #package-rows .list-row-main { grid-template-columns: 76px minmax(0, 1fr) 84px 72px 118px 14px; }
 .row-rank { min-width: 0; }
 .row-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .row-figures { display: contents; }
@@ -386,6 +386,7 @@ input:focus, select:focus { outline: 2px solid var(--accent-text); outline-offse
 .item-badges { display: flex; flex-wrap: wrap; gap: 4px; }
 .item-badges:empty { display: none; }
 .eff-value { font-size: 16px; font-weight: 800; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.eff-value.is-old { color: var(--muted); font-weight: 600; }
 .price-meta { display: block; color: var(--muted); font-size: 11px; }
 .credit-meta { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 
@@ -527,7 +528,7 @@ details.sale-item[open] { padding-bottom: 10px; }
   .verdict { grid-column: 1 / -1; }
   .runner-up > strong { font-size: 22px; }
 
-  .list-row-main, #waiting-rows .list-row-main { grid-template-columns: 34px minmax(0, 1fr) auto 12px; row-gap: 6px; }
+  .list-row-main, #waiting-rows .list-row-main, #package-rows .list-row-main { grid-template-columns: 34px minmax(0, 1fr) auto 12px; row-gap: 6px; }
   .row-item { grid-column: 2; grid-row: 1; }
   .row-won { grid-column: 3; grid-row: 1; }
   .row-chevron { grid-column: 4; grid-row: 1; }
@@ -576,7 +577,7 @@ details.sale-item[open] { padding-bottom: 10px; }
 
 /* 아주 좁은 폰은 효율을 이름 옆에 둘 자리가 없어 아래 줄로 내린다. */
 @media (max-width: 380px) {
-  .list-row-main, #waiting-rows .list-row-main { grid-template-columns: 34px minmax(0, 1fr) 12px; }
+  .list-row-main, #waiting-rows .list-row-main, #package-rows .list-row-main { grid-template-columns: 34px minmax(0, 1fr) 12px; }
   .row-chevron { grid-column: 3; }
   .row-won { grid-column: 2 / -1; grid-row: 2; flex-direction: row; justify-content: space-between; align-items: baseline; gap: 8px; text-align: left; }
   .row-figures { grid-row: 3; }

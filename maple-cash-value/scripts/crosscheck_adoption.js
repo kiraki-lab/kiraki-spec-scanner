@@ -46,13 +46,14 @@ const kstDate = new Date(pinnedMs + 9 * 3600 * 1000).toISOString().slice(0, 10);
 
 const consts = src.match(/^const (EVIDENCE_STALE_DAYS|THIN_LISTING_COUNT|MESO_PRECISION|ISO_MOMENT) = .*$/gm).join('\n');
 const fns = ['toNumber', 'roundMeso', 'normalizeKey', 'isEvidenceStale',
-             'isMarketHistoryPending', 'marketHistoryStatusLabel', 'priceFor',
+             'isMarketHistoryPending', 'marketHistoryStatusLabel', 'priceRowFor', 'priceFor',
              // 순위 제외 판정은 규칙을 베껴 쓰지 말고 앱의 함수를 그대로 부른다.
              // 베껴 쓰면 앱을 고쳐도 검사가 안 걸린다(실제로 한 번 놓쳤다).
              'componentList', 'isSeedOnly', 'hasNoPriceEvidence', 'isThinListingRow',
              'summarizeAuctionStatus', 'auctionStatusLabel', 'totalPriceFor',
              // 판매 상태도 앱의 함수를 그대로 부른다.
-             'saleWindows', 'windowBound', 'isWindowObject', 'windowSpan', 'saleStatus', 'isPurchasable']
+             'saleWindows', 'windowBound', 'isWindowObject', 'windowSpan', 'saleState', 'saleStatus', 'isPurchasable',
+             'rowKey', 'mergedAuctionRows', 'buildPriceIndex', 'kstDay', 'checkedSinceStart', 'awaitingSalePrice']
   .map(grab).join('\n\n');
 
 const roundLikeApp = v => {
@@ -64,7 +65,9 @@ const roundLikeApp = v => {
 const mod = new Function(
   consts + '\nconst state = { localDataUpdatedAt: null, metadata: {}, collections: {} };\n' +
   fns + '\nreturn { priceFor, normalizeKey, hasNoPriceEvidence, isThinListingRow, totalPriceFor,' +
-  ' saleStatus, setCollections(c) { state.collections = c; } };')();
+  ' saleStatus, awaitingSalePrice, setCollections(c) { state.collections = c; },' +
+  ' indexFor(rows) { Object.assign(state, { auctionRows: rows, localAuctionRows: [], sheetAuctionRows: [], auctionSkips: [] });' +
+  ' return buildPriceIndex(); } };')();
 
 // 계산기의 loadData 와 같은 방식으로 컬렉션을 싣는다.
 const collectionsFile = path.join(BASE, 'data/collections.json');
@@ -194,11 +197,20 @@ for (const d of pkgGap.slice(0, 20)) {
 }
 // --- 판매 상태 --------------------------------------------------------------
 // 상품 전부: 계산기 saleStatus 와 감사 itemStatus 를 같은 순간에서 맞춘다.
-const auditStatus = new Map((audit.itemStatus || []).map(r => [r.name, r.status]));
+const auditStatus = new Map((audit.itemStatus || []).map(r => [r.name, r]));
+const saleIdx = mod.indexFor(pricesDoc.prices);
+const awaitingGap = [];
+function checkAwaiting(name, item, index, result, expect) {
+  const js = mod.awaitingSalePrice(item, index);
+  const py = result?.awaitingSalePrice;
+  if (js !== py || (expect !== undefined && js !== expect)) awaitingGap.push({ name, js, py, expect });
+}
 const saleGap = [];
 for (const item of JSON.parse(fs.readFileSync(path.join(BASE, 'data/items.json'), 'utf8')).items) {
   const js = mod.saleStatus(item);
-  const py = auditStatus.get(item.name);
+  const result = auditStatus.get(item.name);
+  checkAwaiting(item.name, item, saleIdx, result);
+  const py = result?.status;
   if (js !== py) saleGap.push({ name: item.name, js, py });
 }
 // 합성 사례: 사례마다 자기 시각·자기 컬렉션으로 두 구현을 돌리고, 기대값도 본다.
@@ -213,14 +225,16 @@ if (saleCases.length) {
     console.error('price_audit.py --sale-cases 실패:', e.message);
     process.exit(2);
   }
-  const pyByName = new Map(pyOut.map(r => [r.name, r.status]));
+  const pyByName = new Map(pyOut.map(r => [r.name, r]));
   for (const c of saleCases) {
     const at = new Date(c.now).getTime();
     Date.now = () => at;
     mod.setCollections('collections' in c ? c.collections : appCollections);
     let js;
     try { js = mod.saleStatus(c.item); } catch (e) { js = 'THROW:' + e.message; }
-    const py = pyByName.get(c.name);
+    const result = pyByName.get(c.name);
+    checkAwaiting(c.name, c.item, mod.indexFor(c.prices || []), result, c.expectAwaiting);
+    const py = result?.status;
     if (js !== py) saleCaseGap.push({ name: c.name, js, py });
     if (c.expect && js !== c.expect) saleExpectGap.push({ name: c.name, expect: c.expect, got: js });
   }
@@ -234,6 +248,8 @@ for (const d of gapRateGap.slice(0, 20)) {
 console.log(`  판매 상태 불일치 ${saleGap.length}개 (상품 ${auditStatus.size}개)`);
 for (const d of saleGap.slice(0, 20)) console.log(`    ${d.name.slice(0, 30).padEnd(30)} 계산기 ${d.js} · 감사 ${d.py}`);
 console.log(`  판매 상태 사례 불일치 ${saleCaseGap.length}개 · 기대와 다름 ${saleExpectGap.length}개 (사례 ${saleCases.length}개)`);
+console.log(`  가격 확인 전 판정 불일치 ${awaitingGap.length}개 (기대값 있는 사례 ${saleCases.filter(c => 'expectAwaiting' in c).length}개)`);
+for (const d of awaitingGap) console.log(`    ${d.name} 계산기 ${d.js} · 감사 ${d.py} · 기대 ${d.expect}`);
 for (const d of saleCaseGap) {
   console.log(`    ${d.name.slice(0, 30).padEnd(30)} 계산기 ${d.js} · 감사 ${d.py}`);
   const c = saleCases.find(x => x.name === d.name);
@@ -251,5 +267,5 @@ for (const d of gradeGap.slice(0, 20)) {
 }
 process.exitCode = (valueGap.length || thinGap.length || gradeGap.length
                     || rankGap.length || pkgGap.length
-                    || saleGap.length || saleCaseGap.length || saleExpectGap.length
+                    || saleGap.length || saleCaseGap.length || saleExpectGap.length || awaitingGap.length
                     || gapRateGap.length) ? 1 : 0;

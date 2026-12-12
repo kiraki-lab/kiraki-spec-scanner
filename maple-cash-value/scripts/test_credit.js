@@ -67,7 +67,8 @@ const near = (label, got, want) => {
   const real = (() => {
     const c = src.match(/^const (FIXED_MILEAGE_MESO_RATE|DEFAULT_CREDIT_SHOP|ISO_MOMENT|EVIDENCE_STALE_DAYS|THIN_LISTING_COUNT|MESO_PRECISION) = .*$/gm).join('\n');
     const fns = ['toNumber', 'roundMeso', 'normalizeKey', 'windowBound', 'isEvidenceStale', 'isMarketHistoryPending',
-      'marketHistoryStatusLabel', 'priceFor', 'normalizeCreditShop', 'creditMesoRate'].map(grab).join('\n');
+      'marketHistoryStatusLabel', 'priceRowFor', 'priceFor', 'normalizeCreditShop', 'creditMesoRate',
+      'isWindowObject', 'windowSpan', 'kstDay', 'checkedSinceStart'].map(grab).join('\n');
     return new Function('nowMs', c + `
       Date.now = () => nowMs;
       const state = { localDataUpdatedAt: null, metadata: {}, creditShop: null };
@@ -77,10 +78,10 @@ const near = (label, got, want) => {
   const fresh = '2026-10-04T12:00:00+09:00', old = '2026-09-01T12:00:00+09:00';
   const row = extra => ({ status: 'ok', listingLowestMeso: 5e8, resultCount: 10, updatedAt: fresh,
     marketPriceMeso: 4e8, marketPriceAt: fresh, marketPriceBasis: 'recentSale', marketHistoryStatus: 'verified', ...extra });
-  const rateOf = (rows, credits = 10000) => {
+  const rateOf = (rows, credits = 10000, period = {}) => {
     const index = { byId: new Map(), byName: new Map(), skippedById: new Map(), skippedByName: new Map() };
     Object.entries(rows).forEach(([name, r]) => index.byName.set(real.normalizeKey(name), { itemName: name, ...r }));
-    real.state.creditShop = real.normalizeCreditShop({ items: Object.keys(rows).map(name => ({ name, credits })).concat([{ name: '원장에 없는 상품', credits: 1 }]) });
+    real.state.creditShop = real.normalizeCreditShop({ items: Object.keys(rows).map(name => ({ name, credits, ...period })).concat([{ name: '원장에 없는 상품', credits: 1 }]) });
     return real.creditMesoRate(index);
   };
   near('교차 확인된 행', rateOf({ A: row() }).rate, 40000);
@@ -100,6 +101,20 @@ const near = (label, got, want) => {
   const best = rateOf({ 싼것: row({ listingLowestMeso: 3e8, marketPriceMeso: 3e8 }), 비싼것: row({ listingLowestMeso: 6e8, marketPriceMeso: 5e8 }), 낡은것: row({ listingLowestMeso: 9e8, marketPriceMeso: 9e8, marketPriceAt: old, updatedAt: old }) });
   near('최고값', best.rate, 50000);
   near('기준 상품', best.name, '비싼것');
+  // 고정 시각은 10월 5일 정오다. 어제 값은 아직 낡지 않았어도 오늘 열린 상품에는 못 쓴다.
+  const noon = '2026-10-05T12:00:00+09:00';
+  const period = { startAt: noon, endAt: '2026-10-06' };
+  const timed = (extra, bounds = period) => rateOf({ A: row(extra) }, 10000, bounds).rate;
+  near('판매 시작 전', timed({ updatedAt: noon }, { ...period, startAt: '2026-10-05T12:00:01+09:00' }), 0);
+  near('판매 시작 시각 포함·당일 매물', timed({ updatedAt: '2026-10-04T15:00:00Z' }), 40000);
+  near('판매 종료 시각 포함', timed({}, { startAt: fresh, endAt: noon }), 40000);
+  near('판매 종료 뒤', timed({}, { startAt: fresh, endAt: '2026-10-05T11:59:59+09:00' }), 0);
+  near('시작 전 값만 있음', timed({}), 0);
+  near('시세만 시작일', timed({ marketPriceAt: '2026-10-05' }), 40000);
+  near('날짜가 있어도 미조회', timed({ updatedAt: noon, status: 'unverified' }), 0);
+  near('잘못된 날짜', timed({ updatedAt: noon }, { ...period, endAt: '2026-10-32' }), 0);
+  near('끝이 빠진 기간', timed({ updatedAt: noon }, { startAt: fresh }), 0);
+  near('시작이 빠진 기간', timed({ updatedAt: noon }, { endAt: noon }), 0);
   real.state.creditShop = real.normalizeCreditShop(null);
   near('가격표가 비면 0', real.creditMesoRate({ byId: new Map(), byName: new Map(), skippedById: new Map(), skippedByName: new Map() }).rate, 0);
 }
@@ -118,7 +133,7 @@ const near = (label, got, want) => {
 {
   const c = src.match(/^const (ISO_MOMENT|EVIDENCE_STALE_DAYS|THIN_LISTING_COUNT|MESO_PRECISION|MESO_INPUT_UNIT) = .*$/gm).join('\n');
   const fns = ['toNumber', 'roundMeso', 'normalizeKey', 'windowBound', 'isEvidenceStale', 'isMarketHistoryPending',
-    'marketHistoryStatusLabel', 'priceFor', 'upsertLocalMarketPrice', 'upsertLocalPrice'].map(grab).join('\n');
+    'marketHistoryStatusLabel', 'priceRowFor', 'priceFor', 'upsertLocalMarketPrice', 'upsertLocalPrice'].map(grab).join('\n');
   const m = new Function('nowMs', c + `
     Date.now = () => nowMs;
     const state = { localDataUpdatedAt: null, metadata: {}, auctionRows: [], localAuctionRows: [] };

@@ -18,6 +18,7 @@ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRICES = os.path.join(BASE, 'data', 'auction-prices.json')
 ITEMS = os.path.join(BASE, 'data', 'items.json')
 COLLECTIONS_PATH = os.path.join(BASE, 'data', 'collections.json')
+CREDIT_SHOP = os.path.join(BASE, 'data', 'credit-shop.json')
 OUT = os.path.join(BASE, 'data', 'price-audit.json')
 
 # --- 임계값 (PRICE_VERIFICATION.md 와 같이 움직여야 한다) ---
@@ -369,36 +370,108 @@ def sale_windows(item, collections=None):
     return None if a is None else [a]
 
 
-def sale_status(item, now, collections=None):
-    """on · always · upcoming · resting · ended · unknown. app.js saleStatus 와 같은 규칙."""
+def sale_state(item, now, collections=None):
+    """판매 상태와 지금 열린 창의 시작 시각. app.js saleState 와 같은 규칙."""
     cs = COLLECTIONS if collections is None else collections
     if item.get('rankEligible') is False:
-        return 'ended'
+        return 'ended', None
     windows = sale_windows(item, cs)
     if windows is UNKNOWN:
-        return 'unknown'
+        return 'unknown', None
     if windows is None:
-        return 'always'
+        return 'always', None
     cid = item.get('collection')
     from_collection = cid is not None and cid != ''
     bounds = []
     for w in windows:
         span = window_span(w, from_collection)
         if span is None:
-            return 'unknown'
+            return 'unknown', None
         bounds.append(span)
     upcoming = False
     for start, end in bounds:
         started = start is None or now >= start
         not_ended = end is None or now <= end
         if started and not_ended:
-            return 'on'
+            return 'on', start
         if start is not None and now < start:
             upcoming = True
     if upcoming:
-        return 'upcoming'
+        return 'upcoming', None
     recurring = from_collection and cs[cid].get('recurring') is not False
-    return 'resting' if recurring else 'ended'
+    return ('resting' if recurring else 'ended'), None
+
+
+def sale_status(item, now, collections=None):
+    return sale_state(item, now, collections)[0]
+
+
+def price_index(rows):
+    # app.js buildPriceIndex 처럼 이름·별칭·id 로 찾는다.
+    by_id, by_name = {}, {}
+    for row in rows:
+        if row.get('itemId') is not None:
+            by_id[str(row['itemId'])] = row
+        for name in [row.get('itemName'), row.get('name'), row.get('query'), *(row.get('aliases') or [])]:
+            if name:
+                by_name[nk(name).lower()] = row
+    return by_id, by_name
+
+
+def checked_since_start(row, start):
+    if not row or row.get('status') == 'unverified':
+        return False
+    listing = parse_moment(row.get('updatedAt') or row.get('collectedAt'))
+    market = parse_moment(row.get('marketPriceAt') or row.get('marketHistoryCollectedAt'))
+    day = start.astimezone(KST).date()
+    return any(at is not None and at.astimezone(KST).date() >= day for at in (listing, market))
+
+
+def price_row_for(part, index):
+    by_id, by_name = index
+    if isinstance(part, str):
+        return by_name.get(nk(part).lower())
+    if part.get('id') is not None and str(part['id']) in by_id:
+        return by_id[str(part['id'])]
+    for name in [part.get('name'), *(part.get('aliases') or [])]:
+        row = by_name.get(nk(name).lower())
+        if row:
+            return row
+    return None
+
+
+def item_status(item, now, index, collections=None):
+    status, start = sale_state(item, now, collections)
+    awaiting = False
+    if status == 'on' and start is not None:
+        awaiting = any(not checked_since_start(price_row_for(part, index), start)
+                       for part in item.get('components') or [item])
+    return {'name': item.get('name'), 'status': status, 'awaitingSalePrice': awaiting}
+
+
+def credit_only_names(items, now):
+    # 캐시샵 상품은 원래 순위 대역을 따른다. 크레딧샵에만 있으면 따로 챙긴다.
+    if not os.path.exists(CREDIT_SHOP):
+        return {}
+    shop = json.load(open(CREDIT_SHOP, encoding='utf-8'))
+    regular = {nk(it['name']) for it in items}
+    names = {}
+    for entry in shop.get('items') or []:
+        if not isinstance(entry, dict) or not isinstance(entry.get('name'), str):
+            continue
+        key = nk(entry['name'])
+        try:
+            credits = float(entry.get('credits') or 0)
+        except (ValueError, TypeError):
+            continue
+        if not key or key in regular or credits <= 0:
+            continue
+        if 'startAt' in entry or 'endAt' in entry:
+            span = window_span(entry, False)
+            if not span or span[0] is None or not span[0] <= now <= span[1]:
+                continue
+        names[key] = entry['name']
+    return names
 
 
 def is_purchasable(item, now):
@@ -485,7 +558,8 @@ def main():
         for c in cases:
             at = window_bound(c['now'])
             cs = c['collections'] if 'collections' in c else COLLECTIONS
-            out.append({'name': c['name'], 'status': sale_status(c['item'], at, cs)})
+            result = item_status(c['item'], at, price_index(c.get('prices', [])), cs)
+            out.append({**result, 'name': c['name']})
         print(json.dumps(out, ensure_ascii=False))
         return
 
@@ -503,10 +577,15 @@ def main():
             by_key.setdefault(''.join(a.split()), g)
 
     settings = items_doc['settings']
+    index = price_index(doc['prices'])
+    statuses = [item_status(it, now, index) for it in items]
+    status_by_name = {it['name']: it['status'] for it in statuses}
+    awaiting = {it['name'] for it in statuses if it['awaitingSalePrice']}
+    # 화면에 올릴 순위에서는 빼되, 갱신 순서는 확인 뒤의 예상 순위로 잡는다.
     ranked = approx_ranking(items, by_key, settings, now)
+    confirmed = [p for p in ranked if p['name'] not in awaiting]
     # 휴지기까지 넣은 참고 순위. 휴지기 상품을 떠받치는 행을 느슨하게 유지하는 데 쓴다.
     ranked_all = approx_ranking(items, by_key, settings, now, include_resting=True)
-    status_by_name = {it['name']: sale_status(it, now) for it in items}
     resting_rank = {}
     for p in ranked_all:
         if status_by_name.get(p['name']) != 'resting' or p['rank'] > RESTING_TOP:
@@ -547,7 +626,11 @@ def main():
     show_all = '--all' in argv
     queue, dormant, notdue = [], 0, 0
     dormant_rows = []
-    for g in graded:
+    credit_only = credit_only_names(items, now)
+    # 원장에 아직 행이 없는 상품도 첫 조회는 할 수 있어야 한다.
+    missing_credit = [grade_row({'itemName': name, 'status': 'unverified'}, now)
+                      for key, name in credit_only.items() if key not in by_key]
+    for g in graded + missing_credit:
         key = nk(g['itemName'])
         used_by = owners.get(key, [])
         rank, via = best_rank.get(key, (None, None))
@@ -561,6 +644,10 @@ def main():
         if bootstrap:
             band = {'index': 0, 'label': '신규·미조회', 'targetDays': 0,
                     'axes': ('listing', 'market')}
+
+        # 패키지 구성품으로도 쓰이면 더 짧은 쪽의 기한을 지킨다.
+        if key in credit_only and (band is None or band['targetDays'] > 7):
+            band = {'label': '크레딧샵', 'targetDays': 7, 'axes': ('listing', 'market')}
 
         resting_hit = None
         if band is None and key in resting_rank:
@@ -658,9 +745,9 @@ def main():
         },
         'gradeDistribution': dist,
         'spikes': [dict(itemName=k, **v) for k, v in sorted(spikes.items())],
-        'approxRanking': ranked[:40],
+        'approxRanking': [dict(p, rank=i) for i, p in enumerate(confirmed[:40], 1)],
         'restingRanking': [p for p in ranked_all if status_by_name.get(p['name']) == 'resting'][:RESTING_TOP],
-        'itemStatus': [{'name': k, 'status': v} for k, v in status_by_name.items()],
+        'itemStatus': statuses,
         'saleStatusCount': {k: list(status_by_name.values()).count(k)
                             for k in sorted(set(status_by_name.values()))},
         'now': now.isoformat(timespec='seconds'),
@@ -698,6 +785,7 @@ def main():
     print('  휴지기 참고 %d위 이내 %2d일  listing          기한 지난 행 %d' % (RESTING_TOP, RESTING_DAYS, len(rest)))
     print('  휴면(81위 이하·미사용) %d행 제외 · 기한 안 된 행 %d' % (dormant, notdue))
     print('  판매 상태: %s' % ' · '.join('%s %d' % (k, v) for k, v in out['saleStatusCount'].items()))
+    print('  가격 확인 전: %d개' % len(awaiting))
     print()
     print('검증 큐 %d행 · 필요 검색 %d회' % (len(queue), searches_needed))
     for q in queue[:25]:
