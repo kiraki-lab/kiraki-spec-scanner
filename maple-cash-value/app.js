@@ -174,7 +174,7 @@ function nowIso() {
   return new Date().toISOString();
 }
 
-function formatDate(value) {
+function formatDate(value, longDate = false) {
   if (!value) return '-';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
@@ -190,7 +190,8 @@ function formatDate(value) {
       .filter(part => part.type !== 'literal')
       .map(part => [part.type, part.value])
   );
-  return `${parts.month}.${parts.day} ${parts.hour}:${parts.minute}`;
+  const day = longDate ? `${Number(parts.month)}월 ${Number(parts.day)}일` : `${parts.month}.${parts.day}`;
+  return `${day} ${parts.hour}:${parts.minute}`;
 }
 
 function formatMeso(value) {
@@ -1194,9 +1195,9 @@ function creditMesoRate(index) {
   return best;
 }
 
-// includeCredit 가 false 면 크레딧 적립을 수익에 넣지 않는다. 순위와 큰 숫자는 이 값이다.
-// 크레딧은 모아서 크레딧샵 상품 한 개 값이 돼야 쓸 수 있으므로, 포함한 값은 추정치로 따로 보여 준다.
-function calculateEfficiency(item, mesoPrice, includeCredit = false) {
+// 순위와 큰 숫자는 크레딧 반영 선택을 따른다. 결제액과 판매 대금은 그 선택과 무관하다.
+// 화면에 둘 다 필요할 때만 amounts 에 담고, 반환값은 그대로 1억당 현금이다.
+function calculateEfficiency(item, mesoPrice, includeCredit = false, amounts = null) {
   const cashPrice = Number(item.cashPrice || 0);
   const mileageType = effectiveMileageType(item);
   let nominalCashPaid = cashPrice;
@@ -1217,6 +1218,10 @@ function calculateEfficiency(item, mesoPrice, includeCredit = false) {
   const mileageCashValue = FIXED_MILEAGE_MESO_RATE * (Number(state.settings.baseMpRate || 0) / 100000000);
   const totalCost = actualCashCost + mileageUsed * mileageCashValue;
   const netMeso = Number(mesoPrice || 0) * feeKeep;
+  if (amounts) {
+    amounts.actualCashCost = actualCashCost;
+    amounts.netMeso = netMeso;
+  }
   // 크레딧으로 산 것도 경매장에 팔아야 메소가 되므로 수수료를 똑같이 뗀다.
   const totalReturn = netMeso + (includeCredit ? creditEarned * Number(state.creditRate?.rate || 0) * feeKeep : 0);
 
@@ -1253,6 +1258,9 @@ function enrichItems() {
     const listing = totalPriceFor(item, index);
     // 그릴 때마다 현재 시각으로 다시 판정한다(10절).
     const sale = saleState(item);
+    const amounts = {};
+    const efficiency = calculateEfficiency(item, listing.meso, state.useCredit, amounts);
+    const seedOnly = listing.source === 'seed' && !componentList(item.components).length;
     return {
       ...item,
       saleStatus: sale.status,
@@ -1261,12 +1269,9 @@ function enrichItems() {
       listingPrice: listing,
       auctionStatus: listing.auctionStatus || 'unverified',
       // 초기값은 경매장 근거가 아니다. 효율을 내지 않는다(5절).
-      listingEfficiency: listing.source === 'seed' && !componentList(item.components).length
-        ? Infinity
-        : calculateEfficiency(item, listing.meso, state.useCredit),
-      creditEfficiency: listing.source === 'seed' && !componentList(item.components).length
-        ? Infinity
-        : calculateEfficiency(item, listing.meso, true)
+      amounts,
+      listingEfficiency: seedOnly ? Infinity : efficiency,
+      creditEfficiency: seedOnly ? Infinity : calculateEfficiency(item, listing.meso, true)
     };
   });
 }
@@ -1457,7 +1462,13 @@ function isBestCandidate(item) {
 
 function renderStepSummaries(credit) {
   const { discountRate, ahFeeRate } = state.settings;
-  $('#step-cash').textContent = `상품권 ${Number(discountRate || 0)}% 할인`;
+  const discount = Number(discountRate || 0);
+  const cash = discount ? `상품권 ${discount}% 할인` : '상품권 할인 없음';
+  $('#settings-summary').textContent = `${cash} · 수수료 ${Number(ahFeeRate || 0)}%${state.useCredit ? ' · 크레딧 포함' : ''}`;
+  $('#discount-note').textContent = discount
+    ? `상품권을 ${discount}% 싸게 사서 넥슨캐시로 바꾼다고 보고 계산합니다. 할인 없이 충전한다면 '없음'을 고르세요.`
+    : '할인 없이 충전한 값으로 계산합니다.';
+  $('#step-cash').textContent = cash;
   $('#step-fee').textContent = `수수료 ${Number(ahFeeRate || 0)}%${Number(ahFeeRate) === 3 ? ' MVP' : ' 일반'}`;
   document.querySelectorAll('button[data-discount]').forEach(button => {
     button.classList.toggle('is-active', Number(button.dataset.discount) === Number(discountRate || 0));
@@ -1477,7 +1488,7 @@ function renderConclusion(rankedRows, rankByKey) {
   if (!best) {
     setHtml($('#conclusion'), `
       <article class="verdict">
-        <span class="verdict-label">지금 1억 메소당 가장 싼 상품</span>
+        <span class="verdict-label">지금 1억 메소를 가장 싸게 얻는 상품</span>
         <strong class="verdict-won">-</strong>
         <span class="verdict-name">조건에 맞는 상품이 없습니다</span>
       </article>`);
@@ -1485,16 +1496,12 @@ function renderConclusion(rankedRows, rankByKey) {
   }
   const bestRank = rankByKey.get(rowIdentity(best));
   const others = rankedRows.filter(item => item !== best).slice(0, 2);
-  const creditLine = hasCreditValue(best)
-    ? `<small class="verdict-credit">크레딧 포함 ${formatWon(best.creditEfficiency)}</small>`
-    : '';
   setHtml($('#conclusion'), `
     <article class="verdict">
-      <span class="verdict-label">지금 1억 메소당 가장 싼 상품</span>
-      <strong class="verdict-won">${formatWon(best.listingEfficiency)}</strong>
-      <span class="verdict-name">${escapeHtml(best.name)}</span>
-      <span class="verdict-meta">${nf.format(best.cashPrice)}원에 사서 ${formatMeso(best.listingPrice.meso)}에 판매${bestRank > 1 ? ` · 전체 ${bestRank}위` : ''}</span>
-      ${creditLine}
+      <span class="verdict-label">지금 1억 메소를 가장 싸게 얻는 상품</span>
+      <strong class="verdict-name">${escapeHtml(best.name)}</strong>
+      <span class="verdict-cost"><strong class="verdict-won">${formatWon(best.listingEfficiency)}</strong> <small>1억 메소당</small></span>
+      <span class="verdict-meta">내는 돈 ${formatWon(best.amounts.actualCashCost)} → 팔리면 받는 메소 ${formatMeso(best.amounts.netMeso)}${bestRank > 1 ? ` · 전체 ${bestRank}위` : ''}</span>
       <span class="item-badges">${renderLocalPill(best)}${renderEvidencePill(best)}${renderLiquidityPill(best)}</span>
     </article>
     ${others.map(item => `
@@ -1502,7 +1509,7 @@ function renderConclusion(rankedRows, rankByKey) {
         <span class="runner-rank">${rankByKey.get(rowIdentity(item))}위</span>
         <strong>${formatWon(item.listingEfficiency)}</strong>
         <span class="runner-name">${escapeHtml(item.name)}</span>
-        <span class="runner-meta">${nf.format(item.cashPrice)}원 → ${formatMeso(item.listingPrice.meso)}</span>
+        <span class="runner-meta">${formatWon(item.amounts.actualCashCost)} → ${formatMeso(item.amounts.netMeso)}</span>
         <span class="item-badges">${renderWaitingPill(item)}${renderLocalPill(item)}${renderEvidencePill(item)}${renderLiquidityPill(item)}</span>
       </article>
     `).join('')}
@@ -1567,6 +1574,10 @@ const EVIDENCE_SENTENCE = Object.freeze({
 // 판매 시작 뒤 가격을 아직 못 본 상품의 숫자는 흐리게 두고 무엇으로 낸 값인지 적는다.
 const OLD_PRICE_NOTE = '판매 전 가격 기준';
 
+function usesOldPrice(item) {
+  return item.saleStatus === 'upcoming' || item.awaitingSalePrice;
+}
+
 // 순위 탭·패키지·재판매 대기가 같이 쓰는 줄. 누르면 근거가 펼쳐진다.
 function renderListRow(item, rankByKey, rankChanges) {
   const key = rowIdentity(item);
@@ -1574,6 +1585,8 @@ function renderListRow(item, rankByKey, rankChanges) {
   const saleInfo = saleWindowSummary(item);
   const expanded = state.expandedRowKeys.has(key);
   const noValue = !Number.isFinite(item.listingEfficiency);
+  const old = usesOldPrice(item);
+  const unit = old ? OLD_PRICE_NOTE : state.useCredit ? '크레딧 포함 1억당' : '1억 메소당';
   const rowClass = ['list-row', rankNumber && rankNumber <= 3 ? `top-rank rank-${rankNumber}` : ''].filter(Boolean).join(' ');
   const badge = renderRankBadge(item, rankNumber, rankChanges.get(key) || 0, saleInfo);
   // 순위 숫자 대신 표시가 붙는 줄. 폰에서 표시를 한 줄 위로 올린다(:has() 를 못 쓰는 브라우저도 같게).
@@ -1588,12 +1601,12 @@ function renderListRow(item, rankByKey, rankChanges) {
           <span class="item-badges">${renderItemBadges(item)}</span>
         </span>
         <span class="row-figures">
-          <span class="row-figure"><small>캐시 가격</small><b>${nf.format(Number(item.cashPrice || 0))}원</b></span>
-          <span class="row-figure"><small>판매가</small><b>${formatMeso(item.listingPrice?.meso)}</b></span>
+          <span class="row-figure"><small>내는 돈</small> <b>${formatWon(item.amounts.actualCashCost)}</b></span>
+          <span class="row-figure"><small>팔리면 받는 메소</small> <b class="net-meso${old ? ' is-old' : ''}">${noValue ? '-' : formatMeso(item.amounts.netMeso)}</b></span>
         </span>
         <span class="row-won">
-          <b class="eff-value${item.awaitingSalePrice ? ' is-old' : ''}">${noValue ? '-' : formatWon(item.listingEfficiency)}</b>
-          ${item.awaitingSalePrice && !noValue ? `<small class="credit-meta">${OLD_PRICE_NOTE}</small>` : hasCreditValue(item) ? `<small class="credit-meta">크레딧 포함 ${formatWon(item.creditEfficiency)}</small>` : ''}
+          <b class="eff-value${old ? ' is-old' : ''}">${noValue ? '-' : formatWon(item.listingEfficiency)}</b>
+          ${noValue ? '' : `<small class="credit-meta">${unit}</small>`}
         </span>
         <span class="row-chevron" aria-hidden="true"></span>
       </button>
@@ -1606,6 +1619,7 @@ function renderRowDetail(item) {
   const price = item.listingPrice || {};
   const breakdown = componentBreakdown(item);
   const facts = [['계산에 쓴 판매가', formatMeso(price.meso)]];
+  if (hasCreditValue(item)) facts.push(['크레딧까지 치면', formatWon(item.creditEfficiency)]);
   if (breakdown) {
     facts.push(['구성품', breakdown.label]);
   } else {
@@ -2007,7 +2021,9 @@ function renderItemBadges(item) {
 function renderTable(rows, rankByKey = new Map(), rankChanges = new Map()) {
   const tbody = $('#item-rows');
   if (!rows.length) {
-    setHtml(tbody, $('#empty-template').innerHTML);
+    setHtml(tbody, state.search.trim()
+      ? '<tr><td colspan="4" class="empty">찾는 상품이 없습니다. 챌린저스 패스나 웰컴 메이플 패키지처럼 교환할 수 없는 상품은 되팔 수 없어 계산하지 않습니다.</td></tr>'
+      : $('#empty-template').innerHTML);
     return;
   }
 
@@ -2027,13 +2043,17 @@ function renderTable(rows, rankByKey = new Map(), rankChanges = new Map()) {
       ? `${nf.format(Number(item.mileagePrice || item.cashPrice || 0))} 마일리지`
       : `${nf.format(Number(item.cashPrice || 0))}원`;
     const expanded = !isReference && state.expandedComponentKeys.has(key);
+    const old = usesOldPrice(item);
+    const proceeds = !isReference && Number.isFinite(item.listingEfficiency)
+      ? `<span class="price-meta net-meso${old ? ' is-old' : ''}">팔리면 받는 메소 ${formatMeso(item.amounts.netMeso)}</span>`
+      : '';
     const price = isReference
       ? renderReferencePrice(item)
-      : `${renderPrice(item.listingPrice)}${renderEditToggle(item, key, expanded)}`;
+      : `${renderPrice(item.listingPrice)}${proceeds}${renderEditToggle(item, key, expanded)}`;
     const result = isReference
       ? `<span class="eff-value">${formatReferenceMeso(item.referenceMesoPerThousand)}</span><span class="price-meta">1,000 마일리지당 절약</span>`
-      : `<span class="eff-value${item.awaitingSalePrice ? ' is-old' : ''}">${formatWon(item.listingEfficiency)}</span>${item.listingPrice?.source === 'pending' ? '<span class="price-meta">확인된 구성품 합계</span>' : ''}${
-          item.awaitingSalePrice && Number.isFinite(item.listingEfficiency)
+      : `<span class="eff-value${old ? ' is-old' : ''}">${formatWon(item.listingEfficiency)}</span>${item.listingPrice?.source === 'pending' ? '<span class="price-meta">확인된 구성품 합계</span>' : ''}${
+          old && Number.isFinite(item.listingEfficiency)
             ? `<span class="price-meta">${OLD_PRICE_NOTE}</span>`
             : hasCreditValue(item)
             ? `<span class="price-meta credit-meta" title="넥슨캐시 5% 적립 크레딧을 모아 크레딧샵 상품을 사서 판다고 가정한 추정치입니다.">크레딧 포함 ${formatWon(item.creditEfficiency)}</span>`
@@ -2468,14 +2488,17 @@ function renderPremiseLine(updatedAt) {
   if (!lines.length) return;
   const mileageWon = Math.round(FIXED_MILEAGE_MESO_RATE * Number(state.settings.baseMpRate || 0) / 100000000 * 100) / 100;
   const parts = [
-    `가격 ${formatDate(updatedAt)} 기준`,
     `상품권 할인 ${Number(state.settings.discountRate || 0)}%`,
     `경매장 수수료 ${Number(state.settings.ahFeeRate || 0)}%`,
     state.useCredit ? '크레딧 적립 포함' : '크레딧 적립은 뺀 값',
     state.useMileage && mileageUsable() ? `남은 마일리지 30% 사용(1점을 ${mileageWon}원으로 침)` : '',
     '파는 데 걸리는 시간은 넣지 않음'
   ].filter(Boolean);
-  lines.forEach(line => { line.textContent = parts.join(' · '); });
+  $('#rank-price-date').textContent = `가격 기준 ${formatDate(updatedAt, true)}`;
+  const summary = parts.join(' · ');
+  lines.forEach(line => {
+    line.textContent = line.id === 'premise-line' ? summary : `가격 ${formatDate(updatedAt)} 기준 · ${summary}`;
+  });
 }
 
 // 화면에 보이는 숫자를 그대로 내보낸다. 영상에 쓴 순위표의 근거를 날짜와 함께 남길 때 쓴다.
@@ -2669,6 +2692,18 @@ on('main', 'click', event => {
     select.dispatchEvent(new Event('change', { bubbles: true }));
   }
 });
+
+// 한 줄로 쌓이는 폭에서만 접는다. 넓은 화면으로 돌아오면 항상 펼친다.
+const stackedSettings = window.matchMedia('(max-width: 1080px)');
+function showSettings(open) {
+  const toggle = $('#settings-toggle');
+  toggle.setAttribute('aria-expanded', String(open));
+  toggle.querySelector('strong').textContent = open ? '접기' : '바꾸기';
+  $('#settings-body').hidden = !open;
+}
+showSettings(!stackedSettings.matches);
+stackedSettings.addEventListener('change', () => showSettings(!stackedSettings.matches));
+on('#settings-toggle', 'click', () => showSettings($('#settings-body').hidden));
 
 on('#rank-more', 'click', () => {
   state.rankListAll = !state.rankListAll;
