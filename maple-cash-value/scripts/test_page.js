@@ -38,7 +38,10 @@ async function startServer() {
   const url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 100; i++) {
     try {
-      if ((await fetch(url)).ok) return { url, stop: () => child.kill() };
+      const response = await fetch(url);
+      // 본문을 남겨 두면 검사가 길어질 때 Node 의 fetch 가 연결을 닫다가 죽는다.
+      await response.arrayBuffer();
+      if (response.ok) return { url, stop: () => child.kill() };
     } catch (_) { /* 아직 안 떴다 */ }
     await new Promise(resolve => setTimeout(resolve, 100));
   }
@@ -230,6 +233,83 @@ async function check(name, fn) {
       });
       await blocked.context.close();
     }
+
+    const phone = await openPage(browser, server.url, { width: 390, height: 844 });
+    const mp = phone.page;
+    await check('폰에서는 계산 기준이 접히고 첫 화면에 두 줄이 다 보인다', async () => {
+      const toggle = mp.locator('#settings-toggle');
+      assert.strictEqual(await toggle.getAttribute('aria-controls'), 'settings-body');
+      assert.strictEqual(await toggle.getAttribute('aria-expanded'), 'false');
+      assert.ok(await mp.locator('#settings-body').isHidden());
+      assert.ok(await mp.locator('.runner-up').first().isHidden());
+      const rows = mp.locator('#rank-rows .list-row');
+      for (const i of [0, 1]) {
+        const box = await rows.nth(i).boundingBox();
+        assert.ok(box && box.y >= 0 && box.y + box.height <= 844, `${i + 1}위가 첫 화면을 벗어났다`);
+      }
+      assert.strictEqual(await mp.evaluate(() => document.documentElement.scrollWidth), 390);
+      await toggle.click();
+      assert.strictEqual(await toggle.getAttribute('aria-expanded'), 'true');
+      assert.ok(await mp.locator('#settings-body').isVisible());
+      assert.strictEqual(await toggle.locator('strong').textContent(), '접기');
+      await mp.click('button[data-discount="0"]');
+      assert.ok((await toggle.innerText()).includes('상품권 할인 없음'));
+      assert.strictEqual(await mp.locator('#discount-note').textContent(), '할인 없이 충전한 값으로 계산합니다.');
+      await mp.click('#restore-defaults');
+      const received = rows.first().locator('.net-meso');
+      const before = await received.textContent();
+      await mp.click('button[data-fee="3"]');
+      const after = await snapshot(mp);
+      assert.strictEqual(after.settings.ahFeeRate, 3);
+      assert.notStrictEqual(await received.textContent(), before);
+      assert.strictEqual(await received.textContent(), `${(after.rows[0].adoptedMeso * .97 / 1e8).toFixed(2)}억`);
+      await toggle.click();
+      assert.strictEqual(await toggle.getAttribute('aria-expanded'), 'false');
+      assert.ok(await mp.locator('#settings-body').isHidden());
+      assert.ok((await toggle.innerText()).includes('수수료 3%'));
+      assert.strictEqual(await toggle.locator('strong').textContent(), '바꾸기');
+    });
+
+    await check('판매 예정이면 순위 밖의 줄과 상세 표에 판매 전 가격임을 밝힌다', async () => {
+      // 원장이 바뀌어도 시험할 상품이 있게 단품 하나의 판매 기간만 이 페이지에서 내일로 미룬다.
+      const target = initial.rows.find(row => !row.components && row.adoptedMeso > 0);
+      const itemsDoc = JSON.parse(fs.readFileSync(path.join(BASE, 'data', 'items.json'), 'utf8'));
+      const item = itemsDoc.items.find(entry => entry.name === target.name);
+      delete item.collection;
+      item.availability = {
+        startAt: new Date(PINNED_AT.getTime() + 86400000).toISOString(),
+        endAt: new Date(PINNED_AT.getTime() + 172800000).toISOString()
+      };
+      await mp.route(/\/data\/items\.json/, route => route.fulfill({ json: itemsDoc }));
+      await mp.reload();
+      await mp.waitForSelector('#rank-rows .list-row');
+      await mp.click('#tab-waiting');
+      const more = mp.locator('#waiting-more');
+      if (await more.isVisible()) await more.click();
+      const name = mp.getByText(target.name, { exact: true });
+      const waiting = mp.locator('#waiting-rows .list-row').filter({ has: name });
+      await mp.click('#tab-detail');
+      await mp.fill('#search-input', target.name);
+      const detail = mp.locator('#item-rows tr').filter({ has: name });
+      for (const row of [waiting, detail]) {
+        assert.strictEqual(await row.locator('.source-pill').first().textContent(), '판매 예정');
+        assert.strictEqual(await row.locator('.eff-value.is-old').count(), 1);
+        assert.strictEqual(await row.locator('.net-meso.is-old').count(), 1);
+        assert.ok((await row.textContent()).includes('판매 전 가격 기준'));
+      }
+    });
+
+    await check('없는 상품을 검색하면 교환할 수 없는 상품 안내가 나온다', async () => {
+      await mp.click('#tab-detail');
+      await mp.fill('#search-input', '__없는_상품__');
+      assert.strictEqual(await mp.locator('#item-rows .empty').textContent(),
+        '찾는 상품이 없습니다. 챌린저스 패스나 웰컴 메이플 패키지처럼 교환할 수 없는 상품은 되팔 수 없어 계산하지 않습니다.');
+      const notice = await mp.locator('#item-rows .empty').boundingBox();
+      const table = await mp.locator('#item-rows').boundingBox();
+      assert.ok(notice.width >= table.width - 1, '검색 안내가 순위 칸에만 들어갔다');
+      assert.deepStrictEqual(phone.errors, []);
+    });
+    await phone.context.close();
 
     const narrow = await openPage(browser, server.url, { width: 320, height: 800 });
     await check('폭 320 에서 가로 스크롤이 없다', async () => {
