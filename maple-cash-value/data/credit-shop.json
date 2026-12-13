@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-10-03",
+  "updatedAt": "2026-12-13",
   "sourceUrl": "https://maplestory.nexon.com/news/update/813",
   "guideUrl": "https://maplestory.nexon.com/Guide/N23GameInformation/Articles/148024",
   "startsAt": "2026-09-17",
@@ -20,6 +20,8 @@
     { "name": "커스텀 믹스염색 쿠폰", "credits": 48000 },
     { "name": "커스텀 믹스 컬러렌즈 쿠폰", "credits": 24000 },
     { "name": "밸런스 믹스 염색 쿠폰", "credits": 24000 },
-    { "name": "밸런스 믹스 컬러렌즈 쿠폰", "credits": 12000 }
+    { "name": "밸런스 믹스 컬러렌즈 쿠폰", "credits": 12000 },
+    { "name": "프라임 큐브", "credits": 12000, "startAt": "2026-12-17T10:00:00+09:00", "endAt": "2027-03-17T23:59:00+09:00" },
+    { "name": "프라임 에디셔널 큐브", "credits": 24000, "startAt": "2026-12-17T10:00:00+09:00", "endAt": "2027-03-17T23:59:00+09:00" }
   ]
 }

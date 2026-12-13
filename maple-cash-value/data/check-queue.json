@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-10-05T11:00:00Z",
+  "updatedAt": "2026-12-13T00:00:00Z",
   "note": "계산기에 아직 없는 품목의 매물·거래 규칙을 확인하는 큐. 매물이 잡히면 공식 캐시가·판매기간을 확인한 뒤 추가한다. 매물 0건·자동완성 없음·반복 미관측만으로 tradable=false를 기록하지 않는다. 관측은 no_listing/unseen으로 남기고 재확인 시점을 정한다. tradable=false는 공식 안내 또는 게임 내 교환 속성의 명시 근거가 있을 때만 기록한다.",
   "items": [
     {
@@ -112,12 +112,31 @@
       "nextCheckAt": "2026-10-05"
     },
     {
-      "name": "벨로나 슈트(여)",
+      "name": "쁘띠 아로나의 우산",
       "axis": "listing",
-      "status": "deferred",
-      "reason": "09-16 판매 종료 회차; 휴지기 후순위",
-      "checkedAt": "2026-09-28",
-      "nextCheckAt": "2026-10-28"
+      "status": "pending",
+      "reason": "2026-12-17 스페셜 루나 크리스탈 전용 펫장비 15,900캐시. 교환 가능 여부가 공지에 없다",
+      "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210",
+      "checkedAt": "2026-12-13",
+      "nextCheckAt": "2026-12-17"
+    },
+    {
+      "name": "쁘띠 프라나의 우산",
+      "axis": "listing",
+      "status": "pending",
+      "reason": "2026-12-17 스페셜 루나 크리스탈 전용 펫장비 15,900캐시. 교환 가능 여부가 공지에 없다",
+      "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210",
+      "checkedAt": "2026-12-13",
+      "nextCheckAt": "2026-12-17"
+    },
+    {
+      "name": "쁘띠 소라의 날개",
+      "axis": "listing",
+      "status": "pending",
+      "reason": "2026-12-17 스페셜 루나 크리스탈 전용 펫장비 15,900캐시. 교환 가능 여부가 공지에 없다",
+      "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210",
+      "checkedAt": "2026-12-13",
+      "nextCheckAt": "2026-12-17"
     }
   ]
 }

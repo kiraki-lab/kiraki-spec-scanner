@@ -1,7 +1,7 @@
 {
   "version": 3,
   "world": "스카니아",
-  "updatedAt": "2026-10-05",
+  "updatedAt": "2026-12-13",
   "settings": {
     "baseMpRate": 6990,
     "discountRate": 6,
@@ -256,15 +256,15 @@
       "mileageType": "none",
       "availability": {
         "type": "limited",
-        "startAt": "2026-09-17T10:00:00+09:00",
-        "endAt": "2026-10-21T23:59:00+09:00",
-        "checkedAt": "2026-09-20",
-        "source": "9월 17일 스페셜 루나 크리스탈 (공지 647)",
-        "sourceUrl": "https://maplestory.nexon.com/News/CashShop",
+        "startAt": "2026-12-17T10:00:00+09:00",
+        "endAt": "2027-01-20T23:59:00+09:00",
+        "checkedAt": "2026-12-13",
+        "source": "테스트월드 공지 210 · 스페셜 루나 크리스탈(쁘띠 블루 아카이브 세트) (본서버 캐시샵 공지 전. 시작은 12월 17일 점검 후라 10시로 적어 둠)",
+        "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210",
         "previousRun": {
-          "startAt": "2026-06-18T10:00:00+09:00",
-          "endAt": "2026-09-16T23:59:00+09:00",
-          "note": "06-18~09-16 판매 후 09-17 재판매"
+          "startAt": "2026-09-17T10:00:00+09:00",
+          "endAt": "2026-10-21T23:59:00+09:00",
+          "note": "09-17~10-21 판매분은 내용물이 다르다. 지난 시세를 이번 가격으로 쓰지 않는다"
         }
       },
       "exchangeEvidence": {
@@ -371,11 +371,16 @@
       "mileageType": "none",
       "availability": {
         "type": "limited",
-        "startAt": "2026-06-18T10:00:00+09:00",
-        "endAt": "2026-09-16T23:59:00+09:00",
-        "checkedAt": "2026-08-23",
-        "source": "6월 18일 전 직업 헤어 & 성형 쿠폰",
-        "sourceUrl": "https://maplestory.nexon.com/News/CashShop"
+        "startAt": "2026-12-17T10:00:00+09:00",
+        "endAt": "2027-03-17T23:59:00+09:00",
+        "checkedAt": "2026-12-13",
+        "source": "테스트월드 공지 210 · 전 직업 헤어 쿠폰 (본서버 캐시샵 공지 전. 시작은 12월 17일 점검 후라 10시로 적어 둠)",
+        "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210",
+        "previousRun": {
+          "startAt": "2026-06-18T10:00:00+09:00",
+          "endAt": "2026-09-16T23:59:00+09:00",
+          "note": "06-18~09-16 판매 후 12-17 재판매"
+        }
       }
     },
     {
@@ -387,11 +392,16 @@
       "mileageType": "none",
       "availability": {
         "type": "limited",
-        "startAt": "2026-06-18T10:00:00+09:00",
-        "endAt": "2026-09-16T23:59:00+09:00",
-        "checkedAt": "2026-08-23",
-        "source": "6월 18일 전 직업 헤어 & 성형 쿠폰",
-        "sourceUrl": "https://maplestory.nexon.com/News/CashShop"
+        "startAt": "2026-12-17T10:00:00+09:00",
+        "endAt": "2027-03-17T23:59:00+09:00",
+        "checkedAt": "2026-12-13",
+        "source": "테스트월드 공지 210 · 전 직업 성형 쿠폰 (본서버 캐시샵 공지 전. 시작은 12월 17일 점검 후라 10시로 적어 둠)",
+        "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210",
+        "previousRun": {
+          "startAt": "2026-06-18T10:00:00+09:00",
+          "endAt": "2026-09-16T23:59:00+09:00",
+          "note": "06-18~09-16 판매 후 12-17 재판매"
+        }
       }
     },
     {
@@ -575,7 +585,7 @@
       "mileageType": "none",
       "components": [
         {
-          "name": "레지스탕스 배틀메이지 모자",
+          "name": "레지스탕스 배틀메이지 고글",
           "seedMesoPrice": 0
         },
         {
@@ -601,7 +611,7 @@
       "mileageType": "none",
       "components": [
         {
-          "name": "레지스탕스 배틀메이지 모자",
+          "name": "레지스탕스 배틀메이지 고글",
           "seedMesoPrice": 0
         },
         {
@@ -743,7 +753,7 @@
           "seedMesoPrice": 0
         },
         {
-          "name": "레지스탕스 메카닉 무기",
+          "name": "레지스탕스 메카닉 건",
           "seedMesoPrice": 0
         }
       ],
@@ -769,7 +779,7 @@
           "seedMesoPrice": 0
         },
         {
-          "name": "레지스탕스 메카닉 무기",
+          "name": "레지스탕스 메카닉 건",
           "seedMesoPrice": 0
         }
       ],
@@ -1729,7 +1739,7 @@
       "mileageType": "none",
       "components": [
         {
-          "name": "모험가 캐논슈터 슈트(남)",
+          "name": "모험가 캐논슈터 갑옷",
           "seedMesoPrice": 0
         },
         {
@@ -1737,7 +1747,7 @@
           "seedMesoPrice": 0
         },
         {
-          "name": "모험가 캐논슈터 캐논",
+          "name": "모험가 캐논슈터 포탄",
           "seedMesoPrice": 0
         }
       ],
@@ -1751,7 +1761,7 @@
       "mileageType": "none",
       "components": [
         {
-          "name": "모험가 캐논슈터 슈트(여)",
+          "name": "모험가 캐논슈터 갑옷",
           "seedMesoPrice": 0
         },
         {
@@ -1759,7 +1769,7 @@
           "seedMesoPrice": 0
         },
         {
-          "name": "모험가 캐논슈터 캐논",
+          "name": "모험가 캐논슈터 포탄",
           "seedMesoPrice": 0
         }
       ],
@@ -2334,6 +2344,74 @@
         }
       ],
       "collection": "illust-kinesis-zero-anima"
+    },
+    {
+      "id": 701,
+      "name": "마족 레테 패키지(남)",
+      "category": "패키지 · 마족",
+      "cashPrice": 12900,
+      "mileageType": "none",
+      "components": [
+        {
+          "name": "마족 레테 제복(남)",
+          "seedMesoPrice": 0
+        },
+        {
+          "name": "마족 레테 부츠(남)",
+          "seedMesoPrice": 0
+        },
+        {
+          "name": "마족 레테 카르타",
+          "seedMesoPrice": 0
+        },
+        {
+          "name": "마족 레테 윙",
+          "seedMesoPrice": 0
+        }
+      ],
+      "bonusComponents": [
+        {
+          "name": "마족 레테 볼드 이어링",
+          "seedMesoPrice": 0
+        }
+      ],
+      "collection": "illust-mazok"
+    },
+    {
+      "id": 702,
+      "name": "마족 레테 패키지(여)",
+      "category": "패키지 · 마족",
+      "cashPrice": 15900,
+      "mileageType": "none",
+      "components": [
+        {
+          "name": "마족 레테 머리띠(여)",
+          "seedMesoPrice": 0
+        },
+        {
+          "name": "마족 레테 드레스(여)",
+          "seedMesoPrice": 0
+        },
+        {
+          "name": "마족 레테 구두(여)",
+          "seedMesoPrice": 0
+        },
+        {
+          "name": "마족 레테 카르타",
+          "seedMesoPrice": 0
+        },
+        {
+          "name": "마족 레테 윙",
+          "seedMesoPrice": 0
+        }
+      ],
+      "bonusComponents": [
+        {
+          "name": "마족 레테 드롭 이어링",
+          "seedMesoPrice": 0
+        }
+      ],
+      "collection": "illust-mazok"
     },
     {
       "id": 501,
@@ -3003,7 +3081,7 @@
       "mileageType": "none",
       "components": [
         {
-          "name": "림보 날",
+          "name": "림보 탈",
           "seedMesoPrice": 0
         },
         {
@@ -3029,6 +3107,86 @@
           "seedMesoPrice": 0
         }
       ],
+      "collection": "boss"
+    },
+    {
+      "id": 695,
+      "name": "벨로나 패키지(남)",
+      "category": "패키지 · 보스",
+      "cashPrice": 9400,
+      "mileageType": "none",
+      "components": [
+        {
+          "name": "벨로나 슈트(남)",
+          "seedMesoPrice": 0
+        },
+        {
+          "name": "벨로나 로퍼(남)",
+          "seedMesoPrice": 0
+        },
+        {
+          "name": "벨로나의 레이스렌드",
+          "seedMesoPrice": 0
+        }
+      ],
+      "collection": "boss"
+    },
+    {
+      "id": 696,
+      "name": "벨로나 패키지(여)",
+      "category": "패키지 · 보스",
+      "cashPrice": 9400,
+      "mileageType": "none",
+      "components": [
+        {
+          "name": "벨로나 드레스(여)",
+          "seedMesoPrice": 0
+        },
+        {
+          "name": "벨로나 부츠(여)",
+          "seedMesoPrice": 0
+        },
+        {
+          "name": "벨로나의 레이스렌드",
+          "seedMesoPrice": 0
+        }
+      ],
+      "collection": "boss"
+    },
+    {
+      "id": 697,
+      "name": "최초의 대적자 대검",
+      "category": "무기 · 보스",
+      "cashPrice": 4900,
+      "seedMesoPrice": 0,
+      "mileageType": "none",
+      "collection": "boss"
+    },
+    {
+      "id": 698,
+      "name": "최초의 대적자 쌍검",
+      "category": "무기 · 보스",
+      "cashPrice": 4900,
+      "seedMesoPrice": 0,
+      "mileageType": "none",
+      "collection": "boss"
+    },
+    {
+      "id": 699,
+      "name": "최초의 대적자 스태프",
+      "category": "무기 · 보스",
+      "cashPrice": 4900,
+      "seedMesoPrice": 0,
+      "mileageType": "none",
+      "collection": "boss"
+    },
+    {
+      "id": 700,
+      "name": "최초의 대적자 활",
+      "category": "무기 · 보스",
+      "cashPrice": 4900,
+      "seedMesoPrice": 0,
+      "mileageType": "none",
       "collection": "boss"
     },
     {
@@ -3476,6 +3634,180 @@
       }
     },
     {
+      "id": "cashshop-blue-archive-coordi-vol2",
+      "name": "블루 아카이브 코디 컬렉션 Vol.2",
+      "category": "랜덤",
+      "catalogCategory": "확률형 · 블루 아카이브",
+      "cashPrice": 9900,
+      "quantity": 1,
+      "mileageType": "none",
+      "tradable": true,
+      "rankEligible": true,
+      "availability": {
+        "type": "limited",
+        "startAt": "2026-12-17T10:00:00+09:00",
+        "endAt": "2027-01-20T23:59:00+09:00",
+        "checkedAt": "2026-12-13",
+        "source": "테스트월드 공지 210 (본서버 캐시샵 공지 전. 시작은 12월 17일 점검 후라 10시로 적어 둠)",
+        "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
+      },
+      "conditions": {
+        "nexonCashOnly": true,
+        "maplePointsAllowed": false,
+        "mileagePercent": 0,
+        "validityDays": 7,
+        "exchangeStatus": "conditional",
+        "maxTrades": 1,
+        "exchangeCondition": "사용하기 전",
+        "probabilityItem": true
+      },
+      "source": {
+        "noticeId": null,
+        "url": "https://maplestory.nexon.com/testworld/news/all/210"
+      },
+      "exchangeEvidence": {
+        "level": "official",
+        "note": "테스트월드 공지 210: 넥슨캐시로만 구매, 사용 전 타인과 1회 교환 가능. 가격 같음(1.2.209 클라이언트 캐시샵 표)",
+        "checkedAt": "2026-12-13",
+        "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
+      }
+    },
+    {
+      "id": "cashshop-blue-archive-coordi-vol2-10",
+      "name": "블루 아카이브 코디 컬렉션 Vol.2 10개",
+      "category": "랜덤",
+      "catalogCategory": "확률형 · 블루 아카이브",
+      "cashPrice": 99000,
+      "quantity": 10,
+      "unitCashPrice": 9900,
+      "mileageType": "none",
+      "tradable": true,
+      "rankEligible": true,
+      "availability": {
+        "type": "limited",
+        "startAt": "2026-12-17T10:00:00+09:00",
+        "endAt": "2027-01-20T23:59:00+09:00",
+        "checkedAt": "2026-12-13",
+        "source": "테스트월드 공지 210 (본서버 캐시샵 공지 전. 시작은 12월 17일 점검 후라 10시로 적어 둠)",
+        "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
+      },
+      "components": [
+        {
+          "id": "cashshop-blue-archive-coordi-vol2",
+          "name": "블루 아카이브 코디 컬렉션 Vol.2",
+          "quantity": 10
+        }
+      ],
+      "conditions": {
+        "nexonCashOnly": true,
+        "maplePointsAllowed": false,
+        "mileagePercent": 0,
+        "validityDays": 7,
+        "exchangeStatus": "conditional",
+        "maxTrades": 1,
+        "exchangeCondition": "사용하기 전",
+        "probabilityItem": true,
+        "bundleSize": 10
+      },
+      "source": {
+        "noticeId": null,
+        "url": "https://maplestory.nexon.com/testworld/news/all/210"
+      },
+      "exchangeEvidence": {
+        "level": "official",
+        "note": "테스트월드 공지 210: 넥슨캐시로만 구매, 사용 전 타인과 1회 교환 가능. 10개 묶음 가격은 1.2.209 클라이언트 캐시샵 표",
+        "checkedAt": "2026-12-13",
+        "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
+      }
+    },
+    {
+      "id": "cashshop-blue-archive-goods-vol2",
+      "name": "블루 아카이브 굿즈 컬렉션 Vol.2",
+      "category": "랜덤",
+      "catalogCategory": "확률형 · 블루 아카이브",
+      "cashPrice": 3300,
+      "quantity": 1,
+      "mileageType": "none",
+      "tradable": true,
+      "rankEligible": true,
+      "availability": {
+        "type": "limited",
+        "startAt": "2026-12-17T10:00:00+09:00",
+        "endAt": "2027-01-20T23:59:00+09:00",
+        "checkedAt": "2026-12-13",
+        "source": "테스트월드 공지 210 (본서버 캐시샵 공지 전. 시작은 12월 17일 점검 후라 10시로 적어 둠)",
+        "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
+      },
+      "conditions": {
+        "nexonCashOnly": true,
+        "maplePointsAllowed": false,
+        "mileagePercent": 0,
+        "validityDays": 7,
+        "exchangeStatus": "conditional",
+        "maxTrades": 1,
+        "exchangeCondition": "사용하기 전",
+        "probabilityItem": true
+      },
+      "source": {
+        "noticeId": null,
+        "url": "https://maplestory.nexon.com/testworld/news/all/210"
+      },
+      "exchangeEvidence": {
+        "level": "official",
+        "note": "테스트월드 공지 210: 넥슨캐시로만 구매, 사용 전 타인과 1회 교환 가능. 가격 같음(1.2.209 클라이언트 캐시샵 표)",
+        "checkedAt": "2026-12-13",
+        "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
+      }
+    },
+    {
+      "id": "cashshop-blue-archive-goods-vol2-10",
+      "name": "블루 아카이브 굿즈 컬렉션 Vol.2 10개",
+      "category": "랜덤",
+      "catalogCategory": "확률형 · 블루 아카이브",
+      "cashPrice": 33000,
+      "quantity": 10,
+      "unitCashPrice": 3300,
+      "mileageType": "none",
+      "tradable": true,
+      "rankEligible": true,
+      "availability": {
+        "type": "limited",
+        "startAt": "2026-12-17T10:00:00+09:00",
+        "endAt": "2027-01-20T23:59:00+09:00",
+        "checkedAt": "2026-12-13",
+        "source": "테스트월드 공지 210 (본서버 캐시샵 공지 전. 시작은 12월 17일 점검 후라 10시로 적어 둠)",
+        "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
+      },
+      "components": [
+        {
+          "id": "cashshop-blue-archive-goods-vol2",
+          "name": "블루 아카이브 굿즈 컬렉션 Vol.2",
+          "quantity": 10
+        }
+      ],
+      "conditions": {
+        "nexonCashOnly": true,
+        "maplePointsAllowed": false,
+        "mileagePercent": 0,
+        "validityDays": 7,
+        "exchangeStatus": "conditional",
+        "maxTrades": 1,
+        "exchangeCondition": "사용하기 전",
+        "probabilityItem": true,
+        "bundleSize": 10
+      },
+      "source": {
+        "noticeId": null,
+        "url": "https://maplestory.nexon.com/testworld/news/all/210"
+      },
+      "exchangeEvidence": {
+        "level": "official",
+        "note": "테스트월드 공지 210: 넥슨캐시로만 구매, 사용 전 타인과 1회 교환 가능. 10개 묶음 가격은 1.2.209 클라이언트 캐시샵 표",
+        "checkedAt": "2026-12-13",
+        "sourceUrl": "https://maplestory.nexon.com/testworld/news/all/210"
+      }
+    },
+    {
       "id": 686,
       "name": "캐치! 티니핑 굿즈 컬렉션",
       "category": "랜덤",
@@ -3719,7 +4051,7 @@
       }
     }
   ],
-  "availabilityCheckedAt": "2026-09-21",
+  "availabilityCheckedAt": "2026-12-13",
   "availabilityNote": "캐시샵 공지 판매중/판매종료 목록에서 확인. 근거를 못 찾은 품목은 availability 를 비워 두었고 상시판매로 간주된다.",
   "collectionsPath": "data/collections.json"
 }

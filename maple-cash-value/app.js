@@ -64,14 +64,15 @@ const JOB_GROUP_OPTIONS = Object.freeze([
   ['lef', '레프', '패키지 · 레프'],
   ['anima', '아니마', '패키지 · 아니마'],
   ['transcendent', '초월자', '패키지 · 초월자'],
-  ['friends', '프렌즈 월드', '패키지 · 프렌즈 월드']
+  ['friends', '프렌즈 월드', '패키지 · 프렌즈 월드'],
+  ['mazok', '마족', '패키지 · 마족']
 ]);
 
 const JOB_PACKAGE_CATEGORIES = Object.freeze(JOB_GROUP_OPTIONS.map(([, , category]) => category).filter(Boolean));
 const MAJOR_FILTER_OPTIONS = Object.freeze([
   ['all', '전체', null],
   ['job', '직업 코디', JOB_PACKAGE_CATEGORIES],
-  ['boss', '보스 코디', ['패키지 · 보스']],
+  ['boss', '보스 코디', ['패키지 · 보스', '무기 · 보스']],
   ['gold', '금손·은손', ['패키지 · 금손 은손', '패키지 · 금손 은손 펫']],
   ['coupon', '쿠폰', ['쿠폰']],
   ['basic', '기본·확률형', ['기본', '랜덤']],
@@ -492,17 +493,17 @@ function windowSpan(w, fromCollection) {
 //   ended    일회성 판매가 끝남, 또는 rankEligible: false
 //   unknown  가리키는 컬렉션이 없거나 판매 창을 읽을 수 없음
 // 창을 하나라도 못 읽으면 나머지를 보기 전에 unknown 이다(순서에 따라 답이 바뀌지 않게).
-function saleStatus(item) {
-  if (item.rankEligible === false) return 'ended';
+function saleState(item) {
+  if (item.rankEligible === false) return { status: 'ended' };
   const windows = saleWindows(item);
-  if (windows === undefined) return 'unknown';
-  if (windows === null) return 'always';
+  if (windows === undefined) return { status: 'unknown' };
+  if (windows === null) return { status: 'always' };
   const cid = item.collection;
   const fromCollection = cid !== undefined && cid !== null && cid !== '';
   const bounds = [];
   for (const w of windows) {
     const span = windowSpan(w, fromCollection);
-    if (!span) return 'unknown';
+    if (!span) return { status: 'unknown' };
     bounds.push(span);
   }
   const now = Date.now();
@@ -510,12 +511,35 @@ function saleStatus(item) {
   for (const [start, end] of bounds) {
     const started = start === null || now >= start;
     const notEnded = end === null || now <= end;
-    if (started && notEnded) return 'on';
+    if (started && notEnded) return { status: 'on', start };
     if (start !== null && now < start) upcoming = true;
   }
-  if (upcoming) return 'upcoming';
+  if (upcoming) return { status: 'upcoming' };
   const recurring = fromCollection && state.collections[cid].recurring !== false;
-  return recurring ? 'resting' : 'ended';
+  return { status: recurring ? 'resting' : 'ended' };
+}
+
+function saleStatus(item) {
+  return saleState(item).status;
+}
+
+// 시작한 날에 확인한 값이면 시각은 따지지 않는다. 날짜만 적은 값은 UTC 자정이라 KST 로도 같은 날이다.
+function kstDay(ms) {
+  return Math.floor((ms + 9 * 3600000) / 86400000);
+}
+
+function checkedSinceStart(row, start) {
+  if (!row || row.status === 'unverified') return false;
+  const listing = windowBound(row.updatedAt || row.collectedAt);
+  const market = windowBound(row.marketPriceAt || row.marketHistoryCollectedAt);
+  return [listing, market].some(at => Number.isFinite(at) && kstDay(at) >= kstDay(start));
+}
+
+function awaitingSalePrice(item, index, sale = saleState(item)) {
+  if (sale.status !== 'on' || sale.start == null) return false;
+  const parts = componentList(item.components);
+  return (parts.length ? parts : [item]).some(part =>
+    !checkedSinceStart(priceRowFor(part, index.byId, index.byName), sale.start));
 }
 
 // 캐시샵에서 지금 살 수 있는 상품인가. 살 수 없으면 "사서 팔면 이득"이라는
@@ -545,6 +569,11 @@ function saleWindowSummary(item) {
   };
 }
 
+// 판매 시작 시각은 공지에 '점검 후'로만 나올 때가 많다. 화면에는 날짜만 적는다.
+function formatDay(value) {
+  return formatDate(value).split(' ')[0];
+}
+
 function salePill(item, info) {
   const status = item.saleStatus;
   if (status === 'resting') {
@@ -552,7 +581,7 @@ function salePill(item, info) {
     return `<span class="source-pill seed" title="${escapeHtml(last)}다시 판매하면 순위에 돌아옵니다.">재판매 대기</span>`;
   }
   if (status === 'upcoming') {
-    const next = info.nextStart ? `${formatDate(info.nextStart)} 판매 시작 예정. ` : '';
+    const next = info.nextStart ? `${formatDay(info.nextStart)} 판매 시작 예정. ` : '';
     return `<span class="source-pill seed" title="${escapeHtml(next)}시작 전이라 아직 살 수 없습니다.">판매 예정</span>`;
   }
   if (status === 'unknown') {
@@ -567,7 +596,7 @@ function saleMetaText(item, info) {
     return info.lastEnd ? ` · ${escapeHtml(formatDate(info.lastEnd))} 판매 종료` : '';
   }
   if (status === 'upcoming') {
-    return info.nextStart ? ` · ${escapeHtml(formatDate(info.nextStart))} 판매 시작` : ' · 판매 예정';
+    return info.nextStart ? ` · ${escapeHtml(formatDay(info.nextStart))} 판매 시작` : ' · 판매 예정';
   }
   if (status === 'ended' && info.lastEnd) return ` · ${escapeHtml(formatDate(info.lastEnd))} 판매 종료`;
   return '';
@@ -948,12 +977,15 @@ function isEvidenceStale(value) {
   return (Date.now() - at) / 86400000 > EVIDENCE_STALE_DAYS;
 }
 
-function priceFor(target, index) {
+function priceRowFor(target, byId, byName) {
   const id = target.id != null ? String(target.id) : null;
-  const rowById = id ? index.byId.get(id) : null;
+  const rowById = id ? byId.get(id) : null;
   const names = [target.name, ...(target.aliases || [])].filter(Boolean);
-  const rowByName = names.map(name => index.byName.get(normalizeKey(name))).find(Boolean);
-  const row = rowById || rowByName;
+  return rowById || names.map(name => byName.get(normalizeKey(name))).find(Boolean);
+}
+
+function priceFor(target, index) {
+  const row = priceRowFor(target, index.byId, index.byName);
   // 정확일치 미포착은 값을 '모르는' 것이다. 원장에는 직전 확인가를 보존하지만(7절)
   // 계산에는 쓰지 않는다 — 문서 3절에서 F·계산 제외로 정의돼 있다.
   // (이 분기가 없으면 아래에서 양수 가격을 먼저 돌려주어 상태 검사에 닿지 못한다.)
@@ -1053,9 +1085,7 @@ function priceFor(target, index) {
     };
   }
 
-  const skippedById = id ? index.skippedById.get(id) : null;
-  const skippedByName = names.map(name => index.skippedByName.get(normalizeKey(name))).find(Boolean);
-  const skipped = skippedById || skippedByName;
+  const skipped = priceRowFor(target, index.skippedById, index.skippedByName);
   const seedMeso = roundMeso(target.seedMesoPrice || target.defaultMesoPrice);
   const auctionStatus = skipped?.status || (seedMeso > 0 ? 'seed' : 'unverified');
 
@@ -1126,7 +1156,8 @@ function normalizeCreditShop(doc) {
     mileageEndsAt: source.mileageEndsAt || DEFAULT_CREDIT_SHOP.mileageEndsAt,
     items: (Array.isArray(source.items) ? source.items : [])
       .filter(entry => entry && typeof entry.name === 'string' && Number(entry.credits) > 0)
-      .map(entry => ({ name: entry.name, credits: Number(entry.credits) }))
+      .map(entry => ({ name: entry.name, credits: Number(entry.credits),
+        startAt: entry.startAt, endAt: entry.endAt }))
   };
 }
 
@@ -1144,7 +1175,13 @@ function effectiveMileageType(item) {
 // 경매장에서 확인한 값만 쓴다(초기값·저매물 단독·체결 대기·낡은 값은 뺀다).
 function creditMesoRate(index) {
   let best = { rate: 0, name: '' };
+  const now = Date.now();
   for (const entry of state.creditShop.items) {
+    if (entry.startAt !== undefined || entry.endAt !== undefined) {
+      const span = windowSpan(entry, false);
+      if (!span || now < span[0] || now > span[1]) continue;
+      if (!checkedSinceStart(priceRowFor(entry, index.byId, index.byName), span[0])) continue;
+    }
     const price = priceFor({ name: entry.name }, index);
     // 매물 호가만 있는 상품은 쓰지 않는다. 낡지 않은 최근 체결가(recentSale)로 교차 확인된 것만 본다.
     // 3개월 최고가, 화면에서 손으로 넣은 참고가, 체결 0건·대기 상태는 체결 근거가 아니므로 뺀다.
@@ -1214,11 +1251,13 @@ function enrichItems() {
     }
 
     const listing = totalPriceFor(item, index);
+    // 그릴 때마다 현재 시각으로 다시 판정한다(10절).
+    const sale = saleState(item);
     return {
       ...item,
-      // 그릴 때마다 현재 시각으로 다시 판정한다(10절).
-      saleStatus: saleStatus(item),
-      purchasable: isPurchasable(item),
+      saleStatus: sale.status,
+      purchasable: sale.status === 'on' || sale.status === 'always',
+      awaitingSalePrice: awaitingSalePrice(item, index, sale),
       listingPrice: listing,
       auctionStatus: listing.auctionStatus || 'unverified',
       // 초기값은 경매장 근거가 아니다. 효율을 내지 않는다(5절).
@@ -1259,6 +1298,9 @@ function compareRankRows(a, b) {
   if (Boolean(a.referenceOnly) !== Boolean(b.referenceOnly)) return a.referenceOnly ? 1 : -1;
   const aOff = !isRankableSale(a), bOff = !isRankableSale(b);
   if (aOff !== bOff) return aOff ? 1 : -1;
+  // 판매 시작 뒤 가격을 확인하지 못한 상품은 옛 값이 좋아 보여도 순위 아래에 모은다.
+  const aWait = Boolean(a.awaitingSalePrice), bWait = Boolean(b.awaitingSalePrice);
+  if (aWait !== bWait) return aWait ? 1 : -1;
   const aThin = isThinListingRow(a), bThin = isThinListingRow(b);
   if (aThin !== bThin) return aThin ? 1 : -1;
   const aNone = hasNoPriceEvidence(a), bNone = hasNoPriceEvidence(b);
@@ -1298,7 +1340,7 @@ function createRankMap(rows) {
   const ranks = new Map();
   let rank = 0;
   rows.forEach(item => {
-    if (!item.referenceOnly && isRankableSale(item) && !isThinListingRow(item)
+    if (!item.referenceOnly && isRankableSale(item) && !item.awaitingSalePrice && !isThinListingRow(item)
         && !hasNoPriceEvidence(item)) {
       ranks.set(rowIdentity(item), ++rank);
     }
@@ -1410,7 +1452,7 @@ function render() {
 }
 
 function isBestCandidate(item) {
-  return item.purchasable !== false && !isThinListingRow(item) && !hasNoPriceEvidence(item);
+  return item.purchasable !== false && !item.awaitingSalePrice && !isThinListingRow(item) && !hasNoPriceEvidence(item);
 }
 
 function renderStepSummaries(credit) {
@@ -1522,6 +1564,9 @@ const EVIDENCE_SENTENCE = Object.freeze({
   observed: '공식 문구는 없고 경매장에서 팔리고 있습니다.'
 });
 
+// 판매 시작 뒤 가격을 아직 못 본 상품의 숫자는 흐리게 두고 무엇으로 낸 값인지 적는다.
+const OLD_PRICE_NOTE = '판매 전 가격 기준';
+
 // 순위 탭·패키지·재판매 대기가 같이 쓰는 줄. 누르면 근거가 펼쳐진다.
 function renderListRow(item, rankByKey, rankChanges) {
   const key = rowIdentity(item);
@@ -1547,8 +1592,8 @@ function renderListRow(item, rankByKey, rankChanges) {
           <span class="row-figure"><small>판매가</small><b>${formatMeso(item.listingPrice?.meso)}</b></span>
         </span>
         <span class="row-won">
-          <b class="eff-value">${noValue ? '-' : formatWon(item.listingEfficiency)}</b>
-          ${hasCreditValue(item) ? `<small class="credit-meta">크레딧 포함 ${formatWon(item.creditEfficiency)}</small>` : ''}
+          <b class="eff-value${item.awaitingSalePrice ? ' is-old' : ''}">${noValue ? '-' : formatWon(item.listingEfficiency)}</b>
+          ${item.awaitingSalePrice && !noValue ? `<small class="credit-meta">${OLD_PRICE_NOTE}</small>` : hasCreditValue(item) ? `<small class="credit-meta">크레딧 포함 ${formatWon(item.creditEfficiency)}</small>` : ''}
         </span>
         <span class="row-chevron" aria-hidden="true"></span>
       </button>
@@ -1928,6 +1973,9 @@ function renderRankBadge(item, rankNumber, rankDelta, saleInfo) {
       : '';
   const soldOut = !isRankableSale(item);
   const restingRanked = item.purchasable === false && !soldOut;
+  if (!soldOut && item.awaitingSalePrice && !hasNoPriceEvidence(item)) {
+    return '<span class="source-pill seed" title="판매가 시작된 뒤의 가격을 아직 확인하지 못했습니다. 확인하면 순위에 올립니다.">가격 확인 전</span>';
+  }
   const thinRow = !soldOut && isThinListingRow(item);
   const noPrice = !soldOut && !thinRow && hasNoPriceEvidence(item);
   return soldOut
@@ -1984,8 +2032,10 @@ function renderTable(rows, rankByKey = new Map(), rankChanges = new Map()) {
       : `${renderPrice(item.listingPrice)}${renderEditToggle(item, key, expanded)}`;
     const result = isReference
       ? `<span class="eff-value">${formatReferenceMeso(item.referenceMesoPerThousand)}</span><span class="price-meta">1,000 마일리지당 절약</span>`
-      : `<span class="eff-value">${formatWon(item.listingEfficiency)}</span>${item.listingPrice?.source === 'pending' ? '<span class="price-meta">확인된 구성품 합계</span>' : ''}${
-          hasCreditValue(item)
+      : `<span class="eff-value${item.awaitingSalePrice ? ' is-old' : ''}">${formatWon(item.listingEfficiency)}</span>${item.listingPrice?.source === 'pending' ? '<span class="price-meta">확인된 구성품 합계</span>' : ''}${
+          item.awaitingSalePrice && Number.isFinite(item.listingEfficiency)
+            ? `<span class="price-meta">${OLD_PRICE_NOTE}</span>`
+            : hasCreditValue(item)
             ? `<span class="price-meta credit-meta" title="넥슨캐시 5% 적립 크레딧을 모아 크레딧샵 상품을 사서 판다고 가정한 추정치입니다.">크레딧 포함 ${formatWon(item.creditEfficiency)}</span>`
             : ''}`;
     const rowClass = [

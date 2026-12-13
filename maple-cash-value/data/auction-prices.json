@@ -11119,6 +11119,441 @@
       "updatedAt": "2026-12-11T16:02:46.817Z",
       "searchIndex": 37,
       "searchAccount": 2
+    },
+    {
+      "itemName": "데몬 슬레이어 슈트(남)",
+      "query": "데몬 슬레이어 슈트 (남)",
+      "aliases": [
+        "데몬 슬레이어 슈트 (남)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "가격 행이 없어 감사 큐에 잡히지 않던 구성품"
+    },
+    {
+      "itemName": "레지스탕스 블래스터 헤어밴드(남)",
+      "query": "레지스탕스 블래스터 헤어밴드 (남)",
+      "aliases": [
+        "레지스탕스 블래스터 헤어밴드 (남)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "가격 행이 없어 감사 큐에 잡히지 않던 구성품"
+    },
+    {
+      "itemName": "레지스탕스 배틀메이지 고글",
+      "query": "레지스탕스 배틀메이지 고글",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "이름이 틀려 조회하지 못했던 구성품. 게임 자료 이름으로 고침"
+    },
+    {
+      "itemName": "레지스탕스 와일드헌터 슈트(여)",
+      "query": "레지스탕스 와일드헌터 슈트 (여)",
+      "aliases": [
+        "레지스탕스 와일드헌터 슈트 (여)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "가격 행이 없어 감사 큐에 잡히지 않던 구성품"
+    },
+    {
+      "itemName": "레지스탕스 메카닉 건",
+      "query": "레지스탕스 메카닉 건",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "이름이 틀려 조회하지 못했던 구성품. 게임 자료 이름으로 고침"
+    },
+    {
+      "itemName": "기사단장 이리나 슈트(여)",
+      "query": "기사단장 이리나 슈트 (여)",
+      "aliases": [
+        "기사단장 이리나 슈트 (여)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "가격 행이 없어 감사 큐에 잡히지 않던 구성품"
+    },
+    {
+      "itemName": "모험가 캐논슈터 갑옷",
+      "query": "모험가 캐논슈터 갑옷",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "이름이 틀려 조회하지 못했던 구성품. 게임 자료 이름으로 고침"
+    },
+    {
+      "itemName": "모험가 캐논슈터 포탄",
+      "query": "모험가 캐논슈터 포탄",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "이름이 틀려 조회하지 못했던 구성품. 게임 자료 이름으로 고침"
+    },
+    {
+      "itemName": "노바 엔젤릭버스터 윙",
+      "query": "노바 엔젤릭버스터 윙",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "가격 행이 없어 감사 큐에 잡히지 않던 구성품"
+    },
+    {
+      "itemName": "아니마 라라 비단옷(남)",
+      "query": "아니마 라라 비단옷 (남)",
+      "aliases": [
+        "아니마 라라 비단옷 (남)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "가격 행이 없어 감사 큐에 잡히지 않던 구성품"
+    },
+    {
+      "itemName": "아니마 라라 당혜(남)",
+      "query": "아니마 라라 당혜 (남)",
+      "aliases": [
+        "아니마 라라 당혜 (남)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "가격 행이 없어 감사 큐에 잡히지 않던 구성품"
+    },
+    {
+      "itemName": "마족 레테 제복(남)",
+      "query": "마족 레테 제복 (남)",
+      "aliases": [
+        "마족 레테 제복 (남)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "2026-12-17 캐시샵 신규. 아직 조회 전"
+    },
+    {
+      "itemName": "마족 레테 부츠(남)",
+      "query": "마족 레테 부츠 (남)",
+      "aliases": [
+        "마족 레테 부츠 (남)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "2026-12-17 캐시샵 신규. 아직 조회 전"
+    },
+    {
+      "itemName": "마족 레테 카르타",
+      "query": "마족 레테 카르타",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "2026-12-17 캐시샵 신규. 아직 조회 전"
+    },
+    {
+      "itemName": "마족 레테 윙",
+      "query": "마족 레테 윙",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "2026-12-17 캐시샵 신규. 아직 조회 전"
+    },
+    {
+      "itemName": "마족 레테 머리띠(여)",
+      "query": "마족 레테 머리띠 (여)",
+      "aliases": [
+        "마족 레테 머리띠 (여)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "2026-12-17 캐시샵 신규. 아직 조회 전"
+    },
+    {
+      "itemName": "마족 레테 드레스(여)",
+      "query": "마족 레테 드레스 (여)",
+      "aliases": [
+        "마족 레테 드레스 (여)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "2026-12-17 캐시샵 신규. 아직 조회 전"
+    },
+    {
+      "itemName": "마족 레테 구두(여)",
+      "query": "마족 레테 구두 (여)",
+      "aliases": [
+        "마족 레테 구두 (여)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "2026-12-17 캐시샵 신규. 아직 조회 전"
+    },
+    {
+      "itemName": "진 힐라 슈즈",
+      "query": "진 힐라 슈즈",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "가격 행이 없어 감사 큐에 잡히지 않던 구성품"
+    },
+    {
+      "itemName": "카링 비단옷(남)",
+      "query": "카링 비단옷 (남)",
+      "aliases": [
+        "카링 비단옷 (남)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "가격 행이 없어 감사 큐에 잡히지 않던 구성품"
+    },
+    {
+      "itemName": "빅풋 슈즈",
+      "query": "빅풋 슈즈",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "가격 행이 없어 감사 큐에 잡히지 않던 구성품"
+    },
+    {
+      "itemName": "림보 탈",
+      "query": "림보 탈",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "이름이 틀려 조회하지 못했던 구성품. 게임 자료 이름으로 고침"
+    },
+    {
+      "itemName": "벨로나 슈트(남)",
+      "query": "벨로나 슈트 (남)",
+      "aliases": [
+        "벨로나 슈트 (남)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "지난 회차(~2026-09-16)에 팔았지만 계산기에 없던 상품. 2026-12-17 재판매, 아직 조회 전"
+    },
+    {
+      "itemName": "벨로나 로퍼(남)",
+      "query": "벨로나 로퍼 (남)",
+      "aliases": [
+        "벨로나 로퍼 (남)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "지난 회차(~2026-09-16)에 팔았지만 계산기에 없던 상품. 2026-12-17 재판매, 아직 조회 전"
+    },
+    {
+      "itemName": "벨로나의 레이스렌드",
+      "query": "벨로나의 레이스렌드",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "지난 회차(~2026-09-16)에 팔았지만 계산기에 없던 상품. 2026-12-17 재판매, 아직 조회 전"
+    },
+    {
+      "itemName": "벨로나 드레스(여)",
+      "query": "벨로나 드레스 (여)",
+      "aliases": [
+        "벨로나 드레스 (여)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "지난 회차(~2026-09-16)에 팔았지만 계산기에 없던 상품. 2026-12-17 재판매, 아직 조회 전"
+    },
+    {
+      "itemName": "벨로나 부츠(여)",
+      "query": "벨로나 부츠 (여)",
+      "aliases": [
+        "벨로나 부츠 (여)"
+      ],
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "지난 회차(~2026-09-16)에 팔았지만 계산기에 없던 상품. 2026-12-17 재판매, 아직 조회 전"
+    },
+    {
+      "itemName": "최초의 대적자 대검",
+      "query": "최초의 대적자 대검",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "지난 회차(~2026-09-16)에 팔았지만 계산기에 없던 상품. 2026-12-17 재판매, 아직 조회 전"
+    },
+    {
+      "itemName": "최초의 대적자 쌍검",
+      "query": "최초의 대적자 쌍검",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "지난 회차(~2026-09-16)에 팔았지만 계산기에 없던 상품. 2026-12-17 재판매, 아직 조회 전"
+    },
+    {
+      "itemName": "최초의 대적자 스태프",
+      "query": "최초의 대적자 스태프",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "지난 회차(~2026-09-16)에 팔았지만 계산기에 없던 상품. 2026-12-17 재판매, 아직 조회 전"
+    },
+    {
+      "itemName": "최초의 대적자 활",
+      "query": "최초의 대적자 활",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "지난 회차(~2026-09-16)에 팔았지만 계산기에 없던 상품. 2026-12-17 재판매, 아직 조회 전"
+    },
+    {
+      "itemId": "cashshop-blue-archive-coordi-vol2",
+      "itemName": "블루 아카이브 코디 컬렉션 Vol.2",
+      "query": "블루 아카이브 코디 컬렉션 Vol.2",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "2026-12-17 캐시샵 신규. 아직 조회 전"
+    },
+    {
+      "itemId": "cashshop-blue-archive-goods-vol2",
+      "itemName": "블루 아카이브 굿즈 컬렉션 Vol.2",
+      "query": "블루 아카이브 굿즈 컬렉션 Vol.2",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "2026-12-17 캐시샵 신규. 아직 조회 전"
+    },
+    {
+      "itemName": "프라임 큐브",
+      "query": "프라임 큐브",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "2026-12-17 크레딧샵 재판매(12,000·24,000 크레딧). 아직 조회 전"
+    },
+    {
+      "itemName": "프라임 에디셔널 큐브",
+      "query": "프라임 에디셔널 큐브",
+      "listingLowestMeso": 0,
+      "resultCount": 0,
+      "status": "unverified",
+      "filter": "캐시",
+      "queueGroup": "dailyPriority",
+      "addedAt": "2026-12-13",
+      "addedReason": "2026-12-17 크레딧샵 재판매(12,000·24,000 크레딧). 아직 조회 전"
     }
   ],
   "skipped": [
@@ -12183,15 +12618,6 @@
       "updatedAt": "2026-07-26T14:45:55.549Z"
     },
     {
-      "itemName": "레지스탕스 배틀메이지 모자",
-      "query": "레지스탕스 배틀메이지 모자",
-      "queueGroup": "packageDeferred",
-      "status": "no_candidate",
-      "searchAccount": 2,
-      "collectedAt": "2026-07-26T14:39:55.128Z",
-      "updatedAt": "2026-07-26T14:45:55.549Z"
-    },
-    {
       "itemName": "레지스탕스 와일드헌터 슈트(여)",
       "query": "레지스탕스 와일드헌터 슈트 (여)",
       "queueGroup": "packageDeferred",
@@ -12201,15 +12627,6 @@
       "searchAccount": 2,
       "searchIndex": 64,
       "collectedAt": "2026-07-26T14:41:06.221Z",
-      "updatedAt": "2026-07-26T14:45:55.549Z"
-    },
-    {
-      "itemName": "레지스탕스 메카닉 무기",
-      "query": "레지스탕스 메카닉 무기",
-      "queueGroup": "packageDeferred",
-      "status": "no_candidate",
-      "searchAccount": 2,
-      "collectedAt": "2026-07-26T14:42:13.121Z",
       "updatedAt": "2026-07-26T14:45:55.549Z"
     },
     {
@@ -12223,33 +12640,6 @@
       "searchIndex": 87,
       "collectedAt": "2026-07-26T14:43:49.825Z",
       "updatedAt": "2026-07-26T14:45:55.549Z"
-    },
-    {
-      "itemName": "모험가 캐논슈터 슈트(남)",
-      "query": "모험가 캐논슈터 슈트 (남)",
-      "queueGroup": "packageDeferred",
-      "status": "no_candidate",
-      "searchAccount": 1,
-      "collectedAt": "2026-07-27T14:42:09.960Z",
-      "updatedAt": "2026-07-27T14:43:14.247Z"
-    },
-    {
-      "itemName": "모험가 캐논슈터 캐논",
-      "query": "모험가 캐논슈터 캐논",
-      "queueGroup": "packageDeferred",
-      "status": "no_candidate",
-      "searchAccount": 2,
-      "collectedAt": "2026-07-27T14:46:20.347Z",
-      "updatedAt": "2026-07-27T15:01:43.529Z"
-    },
-    {
-      "itemName": "모험가 캐논슈터 슈트(여)",
-      "query": "모험가 캐논슈터 슈트 (여)",
-      "queueGroup": "packageDeferred",
-      "status": "no_candidate",
-      "searchAccount": 2,
-      "collectedAt": "2026-07-27T14:46:26.698Z",
-      "updatedAt": "2026-07-27T15:01:43.529Z"
     },
     {
       "itemName": "노바 엔젤릭버스터 윙",
@@ -12342,16 +12732,6 @@
       "searchAccount": 1,
       "searchIndex": 93,
       "collectedAt": "2026-07-28T14:44:47.073Z",
-      "updatedAt": "2026-07-28T14:47:40.927Z"
-    },
-    {
-      "itemName": "림보 날",
-      "query": "림보 날",
-      "queueGroup": "packageDeferred",
-      "status": "no_candidate",
-      "filter": "캐시",
-      "searchAccount": 1,
-      "collectedAt": "2026-07-28T14:45:16.617Z",
       "updatedAt": "2026-07-28T14:47:40.927Z"
     },
     {
