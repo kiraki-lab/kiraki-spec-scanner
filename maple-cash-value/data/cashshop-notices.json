@@ -1,9 +1,171 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-17T00:20:30.150Z",
+  "generatedAt": "2026-12-17T22:15:27.866Z",
   "source": "nexon-open-api",
   "endpoint": "/maplestory/v1/notice-cashshop",
-  "status": "api-error",
-  "error": "Nexon API 400: {\"error\":{\"name\":\"OPENAPI00010\",\"message\":\"Please wait until the game maintenance is finished\"}}",
-  "notices": []
+  "status": "ok",
+  "notices": [
+    {
+      "id": 671,
+      "title": "12월 17일 캐시아이템 업데이트 - 블루 아카이브 굿즈 컬렉션 Vol.2",
+      "date": "2026-12-17T07:33+09:00",
+      "url": "https://maplestory.nexon.com/News/CashShop/671",
+      "items": [
+        "블루 아카이브 굿즈 컬렉션 Vol.2",
+        "나기사 컷인 이펙트 획득권",
+        "이부키 컷인 이펙트 획득권",
+        "시코로",
+        "블루 아카이브 굿즈 컬렉션 Vol.2 블루 아카이브 굿즈 컬렉션",
+        "Vol.2 블루 아카이브 굿즈 컬렉션 Vol.2 '블루 아카이브 굿즈 컬렉션",
+        "Vol.2' 획득 아이템 블루 아카이브 대화창 말풍선 반지 교환권",
+        "나기사 컷인 이펙트 획득권 이부키 컷인 이펙트 획득권 프라나 액션 헤어 쿠폰",
+        "히나 액션 헤어 쿠폰 아리스 액션 헤어 쿠폰 히후미 액션 헤어 쿠폰",
+        "코하루 액션 헤어 쿠폰 아즈사 액션 헤어 쿠폰 호시노 액션 헤어 쿠폰",
+        "시로코 액션 헤어 쿠폰 키사키 액션 헤어 쿠폰 히후미 명찰&말풍선 반지 교환권",
+        "유우카(파자마) 액션 헤어 쿠폰 히나 명찰&말풍선 반지 교환권",
+        "아리스 명찰&말풍선 반지 교환권 코하루 명찰&말풍선 반지 교환권",
+        "아즈사 명찰&말풍선 반지 교환권 호시노 명찰&말풍선 반지 교환권",
+        "시로코 명찰&말풍선 반지 교환권 키사키 명찰&말풍선 반지 교환권",
+        "스킨 나기사 소울 스킨 프라나 스페셜 일러스트 등록권 선생님의 결재 서류 교환권",
+        "선생님의 서류 봉투 교환권 소라의 폴더폰 교환권",
+        "키사키의 조령 : 격물치지 교환권",
+        "아로나 데미지 스킨 (유닛) 프라나 데미지 스킨 (유닛) 호시노의 고래 교환권",
+        "콩콩 아로나 & 프라나 모자 교환권 콩콩 프라나 모자 교환권 프라나로이드 교환권"
+      ],
+      "summary": ".b_srch{opacity:0;color:transparent;-webkit-text-fill-color:transparent;word-break:keep-all;overflow-wrap:anywhere} .b_srch::search-text,.b_srch::search-text:current{color:transparent;-webkit-text-fill-color:transparent;background:transpare"
+    },
+    {
+      "id": 670,
+      "title": "12월 17일 캐시아이템 업데이트 - 블루 아카이브 코디 컬렉션 Vol.2",
+      "date": "2026-12-17T07:33+09:00",
+      "url": "https://maplestory.nexon.com/News/CashShop/670",
+      "items": [
+        "블루 아카이브 코디 컬렉션 Vol.2",
+        "블루 아카이브 코디 컬렉션 Vol.2 프라나 세트 교환권 히나 세트 교환권",
+        "아리스 세트 교환권 히후미 세트 교환권 코하루 세트 교환권 아즈사 세트 교환권",
+        "호시노 세트 교환권 시로코 세트 교환권 키사키 세트 교환권",
+        "유우카(파자마) 세트 교환권 블루 아카이브 코디 컬렉션",
+        "Vol.2 사용 이벤트 일루전 링 : 미니 프라나 교환권",
+        "프라나 명찰 & 말풍선 반지 교환권 프라나 세트 프라나 헤어 쿠폰",
+        "프라나 성형 쿠폰",
+        "의 옷 프라나의 구두 프라나의 우산 프라나의 헤일로 히나 세트 히나 헤어 쿠폰",
+        "히나 성형 쿠폰",
+        "종막의 디스트로이어 히나의 장갑 히나의 헤일로 아리스 세트 아리스 헤어 쿠폰",
+        "아리스 성형 쿠폰",
+        "의 운동화 빛의 검 : 슈퍼노바 아리스의 헤일로 히후미 세트 히후미 헤어 쿠폰",
+        "히후미 성형 쿠폰",
+        "미의 페로로 백팩 마이 네세시티 히후미의 헤일로 코하루 세트 코하루 헤어 쿠폰",
+        "코하루 성형 쿠폰",
+        "퍼 코하루의 날개 저스티스 블랙 코하루의 헤일로 아즈사 세트 아즈사 헤어 쿠폰"
+      ],
+      "summary": ".b_srch{opacity:0;color:transparent;-webkit-text-fill-color:transparent;word-break:keep-all;overflow-wrap:anywhere} .b_srch::search-text,.b_srch::search-text:current{color:transparent;-webkit-text-fill-color:transparent;background:transpare"
+    },
+    {
+      "id": 669,
+      "title": "12월 17일 캐시아이템 업데이트 - 스페셜 루나 크리스탈",
+      "date": "2026-12-17T07:33+09:00",
+      "url": "https://maplestory.nexon.com/News/CashShop/669",
+      "items": [
+        "스페셜 루나 크리스탈"
+      ],
+      "summary": ".b_srch{opacity:0;color:transparent;-webkit-text-fill-color:transparent;word-break:keep-all;overflow-wrap:anywhere} .b_srch::search-text,.b_srch::search-text:current{color:transparent;-webkit-text-fill-color:transparent;background:transpare"
+    },
+    {
+      "id": 668,
+      "title": "12월 17일 캐시아이템 업데이트 - 제네시스 패스& 제네시스 패스 PLUS",
+      "date": "2026-12-17T07:33+09:00",
+      "url": "https://maplestory.nexon.com/News/CashShop/668",
+      "items": [
+        "제네시스 패스",
+        "제네시스 패스 PLUS",
+        "제네시스 패스 제네시스 패스 PLUS 제네시스 패스 제네시스 패스",
+        "제네시스 패스 효과 제네시스 패스 PLUS"
+      ],
+      "summary": ".b_srch{opacity:0;color:transparent;-webkit-text-fill-color:transparent;word-break:keep-all;overflow-wrap:anywhere} .b_srch::search-text,.b_srch::search-text:current{color:transparent;-webkit-text-fill-color:transparent;background:transpare"
+    },
+    {
+      "id": 667,
+      "title": "12월 17일 캐시아이템 업데이트 - 몬스터파크 핸즈 이용권",
+      "date": "2026-12-17T07:33+09:00",
+      "url": "https://maplestory.nexon.com/News/CashShop/667",
+      "items": [
+        "몬스터파크 핸즈 이용권",
+        "선택 아케인심볼 교환권",
+        "각 지역의 어센틱심볼 교환권"
+      ],
+      "summary": ".b_srch{opacity:0;color:transparent;-webkit-text-fill-color:transparent;word-break:keep-all;overflow-wrap:anywhere} .b_srch::search-text,.b_srch::search-text:current{color:transparent;-webkit-text-fill-color:transparent;background:transpare"
+    },
+    {
+      "id": 666,
+      "title": "12월 17일 캐시아이템 업데이트 - 전 직업 일러스트 컬렉션 : 마족&데몬&레지스탕스",
+      "date": "2026-12-17T07:33+09:00",
+      "url": "https://maplestory.nexon.com/News/CashShop/666",
+      "items": [
+        "전 직업 일러스트 컬렉션 : 마족&데몬&레지스탕스",
+        "전 직업 일러스트 컬렉션",
+        "2027년 3월 17일(수) 오후 11시 59분 마족 패키지",
+        "레테 마족 레테 패키지",
+        "남) 마족 레테 카르타 마족 레테 윙 마족 레테 볼드 이어링 마족 레테 패키지",
+        "구두(여) 마족 레테 카르타 마족 레테 윙 마족 레테 드롭 이어링 데몬 패키지",
+        "데몬 데몬 슬레이어 패키지",
+        "데몬 슬레이어 슈즈 데몬 슬레이어 엑스 데몬 슬레이어 윙 데몬 슬레이어 패키지",
+        "데몬 슬레이어 슈즈 데몬 슬레이어 엑스 데몬 슬레이어 윙 데몬 어벤져 패키지",
+        "데몬 어벤져 슈즈 데몬 어벤져 데스페라도 데몬 어벤져 윙 데몬 어벤져 패키지",
+        "여) 데몬 어벤져 슈즈 데몬 어벤져 데스페라도 데몬 어벤져 윙 레지스탕스 패키지",
+        "레지스탕스 레지스탕스 블래스터 패키지",
+        "스 블래스터슈즈(남) 레지스탕스 블래스터건틀렛 리볼버 레지스탕스 블래스터 패키지",
+        "블래스터슈즈(여) 레지스탕스 블래스터건틀렛 리볼버 레지스탕스 배틀메이지 패키지",
+        "레지스탕스 배틀메이지슈즈 레지스탕스 배틀메이지스태프 레지스탕스 배들메이지 패키지",
+        "레지스탕스 배틀메이지슈즈 레지스탕스 배틀메이지스태프 레지스탕스 와일드헌터 패키지",
+        "레지스탕스 와일드헌터석궁 레지스탕스 와일드헌터글러브 레지스탕스 와일드헌터 패키지"
+      ],
+      "summary": ".b_srch{opacity:0;color:transparent;-webkit-text-fill-color:transparent;word-break:keep-all;overflow-wrap:anywhere}.b_srch::search-text,.b_srch::search-text:current{color:transparent;-webkit-text-fill-color:transparent;background:transparen"
+    },
+    {
+      "id": 665,
+      "title": "12월 17일 캐시아이템 업데이트 - 전 직업 일러스트 컬렉션 : 키네시스&제로&아니마",
+      "date": "2026-12-17T07:33+09:00",
+      "url": "https://maplestory.nexon.com/News/CashShop/665",
+      "items": [
+        "전 직업 일러스트 컬렉션 : 키네시스&제로&아니마",
+        "전 직업 일러스트 컬렉션",
+        "2027년 3월 17일(수) 오후 11시 59분 프렌즈 월드 패키지",
+        "프렌즈 월드 키네시스 패키지",
+        "키네시스 신발 프렌즈 월드 키네시스 ESP 리미터 프렌즈 월드 키네시스 패키지",
+        "프렌즈 월드 키네시스 신발 프렌즈 월드 키네시스 ESP 리미터 초월자 패키지",
+        "초월자 제로 패키지",
+        "알파 슈트(남) 초월자 제로 슈즈 초월자 제로 알파 라즐리 초월자 제로 패키지",
+        "제로 베타 슈트(여) 초월자 제로 슈즈 초월자 제로 베타 라피스 아니마 패키지",
+        "아니마 렌 패키지",
+        "아니마 렌 백운포(남) 아니마 렌 백혜(남) 아니마 렌 장검 아니마 렌 패키지",
+        "아니마 렌 백운포(여) 아니마 렌 백혜(여) 아니마 렌 장검 아니마 라라 패키지",
+        "라라 비단옷(남) 아니마 라라 당혜(남) 아니마 라라 지팡이 아니마 라라 패키지",
+        "라라 비단옷(여) 아니마 라라 당혜(여) 아니마 라라 지팡이 아니마 호영 패키지",
+        "남) 아니마 호영 신발 아니마 호영 흑운선 아니마 호영 망토 아니마 호영 패키지"
+      ],
+      "summary": ".b_srch{opacity:0;color:transparent;-webkit-text-fill-color:transparent;word-break:keep-all;overflow-wrap:anywhere} .b_srch::search-text,.b_srch::search-text:current{color:transparent;-webkit-text-fill-color:transparent;background:transpare"
+    },
+    {
+      "id": 664,
+      "title": "12월 17일 캐시아이템 업데이트 - 전 직업 일러스트 컬렉션 :  노바 & 레프",
+      "date": "2026-12-17T07:33+09:00",
+      "url": "https://maplestory.nexon.com/News/CashShop/664",
+      "items": [
+        "전 직업 일러스트 컬렉션 : 노바 & 레프",
+        "전 직업 일러스트 컬렉션",
+        "2027년 3월 17일(수) 오후 11시 59분 노바 패키지",
+        "노바 노바 카이저 패키지",
+        "구 노바 카이저 갑옷 노바 카이저 갑화 노바 카이저 카이세리움 노바 카인 패키지",
+        "복 노바 카인 군화 노바 카인 브레스 슈터 노바 카인 마스크 노바 카데나 패키지",
+        "노바 카데나 슈트 노바 카데나 슈즈 노바 카데나 체인 노바 엔젤릭버스터 패키지",
+        "버스터 부츠(여) 노바 엔젤릭버스터 소울 슈터 노바 엔젤릭버스터 윙 레프 패키지",
+        "레프 레프 아델 패키지",
+        "레프 아델 제복 레프 아델 부츠 레프 아델 튜너 레프 일리움 패키지",
+        "슈즈 레프 일리움 건틀렛 레프 일리움 윙 레프 일리움 마스크 레프 칼리 패키지",
+        "칼리 보닛 레프 칼리 제복 레프 칼리 신발 레프 칼리 차크람 레프 아크 패키지",
+        "레프 아크 제복(남) 레프 아크 군화 레프 아크 스펙터 핸드 레프 아크 패키지"
+      ],
+      "summary": ".b_srch{opacity:0;color:transparent;-webkit-text-fill-color:transparent;word-break:keep-all;overflow-wrap:anywhere} .b_srch::search-text,.b_srch::search-text:current{color:transparent;-webkit-text-fill-color:transparent;background:transpare"
+    }
+  ]
 }
