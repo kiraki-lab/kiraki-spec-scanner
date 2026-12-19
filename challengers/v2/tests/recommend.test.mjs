@@ -1,0 +1,276 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { BOSS_MISSIONS, TIERS } from "../lib/challengers-s5-data.mjs";
+import { bossLabel, tierNames } from "../lib/build-extra.mjs";
+import { newBuild } from "../lib/state.mjs";
+import { recBuilds } from "../lib/rec-builds-data.mjs";
+import { compareBuild, groups, matchGoal, selection } from "../lib/recommend.mjs";
+import { recommendView } from "../lib/recommend-view.mjs";
+
+const week1 = new Date("2026-12-19T00:00:00Z");
+const week2 = new Date("2026-12-23T15:00:00Z");
+const me = { ...newBuild(), character: { level: 280, exp: "99" } };
+const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
+
+test("공개 데이터와 추천 화면은 익명이고 상단의 공식 채널 링크만 유지한다", () => {
+  const data = read("../lib/rec-builds-data.mjs").replaceAll("\r\n", "\n");
+  assert.equal(data.trim(), "export const recBuilds = " + JSON.stringify(recBuilds, null, 2) + ";");
+  const html = read("../index.html");
+  assert.match(html, /data-value="recommend">추천 빌드/);
+  const home = "https://www.youtube.com/channel/UCTa93vcBRawFA1YLyDOAkdw";
+  assert.ok(html.includes("<strong>KIRAKI CHALLENGERS · 시즌5</strong>"));
+  assert.ok(html.includes('<a href="' + home + '" target="_blank" rel="noopener noreferrer">키라키 채널 ↗</a>'));
+  const forbidden = /youtube|youtu\.be|videoId|channelId|bossOrder|whenLevel|source|title=/i;
+  assert.doesNotMatch(data + html.replace(home, ""), forbidden);
+  assert.ok(recBuilds.length);
+  for (const prop of ["key", "name"]) assert.equal(new Set(recBuilds.map(b => b[prop])).size, recBuilds.length);
+  for (const plan of recBuilds) {
+    const fields = ["key", "name", "uploaded", "tier", "tags", "weeks"];
+    if (plan.goal) fields.push("goal");
+    assert.deepEqual(Object.keys(plan), fields);
+    assert.ok(plan.weeks.length || plan.goal);
+    assert.match(plan.uploaded, /^\d{1,2}\/\d{1,2}$/);
+    assert.ok(TIERS.some(t => t.id === plan.tier));
+    const date = plan.uploaded.split("/").map(n => n.padStart(2, "0")).join("");
+    const type = plan.tier === "grandmaster" ? "gm" : plan.tier;
+    assert.match(plan.key, new RegExp(`^[a-z]-${date}-${type}(-[0-9]+)?$`));
+    const name = plan.tier === "ranking" ? "챌린저" : tierNames[plan.tier];
+    const base = plan.name.replace(/ · [^·]+까지(?= [①-⑳]$|$)/, "");
+    assert.match(base, new RegExp(`^${plan.key[0].toUpperCase()} 빌드( ${plan.uploaded}판)?( · ${name})?( [①-⑳])?$`));
+    assert.ok(plan.tags.every(tag => ["무과금", "패스", "저자본", "초보", "MVP"].includes(tag)));
+    const view = recommendView(me, plan.key, week1);
+    assert.ok(view.includes(plan.name));
+    assert.doesNotMatch(view, forbidden);
+    assert.doesNotMatch(view, /youtube|youtu\.be|href=|https?:|<a\b|undefined|null|블러디\s*퀸/i);
+  }
+});
+
+test("같은 판·티어는 최고점 보스로 구분하고 이름이 겹칠 때만 번호를 붙인다", () => {
+  const points = new Map(BOSS_MISSIONS.map(m => [m.id, m.points]));
+  const editions = Map.groupBy(recBuilds, p => p.key.replace(/-\d+$/, ""));
+  for (const plans of editions.values()) {
+    const names = plans.map(p => p.name.replace(/ [①-⑳]$/, ""));
+    for (const [i, plan] of plans.entries()) {
+      const ids = (plan.goal ?? plan.weeks.at(-1)).bosses;
+      if (plans.length > 1 && ids.length) {
+        const max = Math.max(...ids.map(id => points.get(id)));
+        const top = ids.filter(id => points.get(id) === max);
+        const tier = plan.tier === "ranking" ? "챌린저" : tierNames[plan.tier];
+        assert.ok(top.some(id => names[i].endsWith(` · ${tier} · ${bossLabel(id)}까지`)), plan.name);
+      } else {
+        assert.doesNotMatch(names[i], /까지/);
+      }
+      const tied = plans.filter((_, j) => names[j] === names[i]);
+      const suffix = tied.length > 1 ? " " + String.fromCodePoint(0x2460 + tied.indexOf(plan)) : "";
+      assert.equal(plan.name, names[i] + suffix);
+    }
+  }
+  assert.equal(selection(null, "d-1215-gm-2").plan.name, "D 빌드 · 그랜드마스터 · 노멀 칼로스까지");
+  assert.equal(selection(null, "j-1216-ranking-2").plan.name, "J 빌드 · 챌린저 · 익스트림 힐데까지 ②");
+});
+
+test("목표 묶음에는 같은 보스의 최고 점수 미션만 남긴다", () => {
+  const missions = new Map(BOSS_MISSIONS.map(m => [m.id, m]));
+  const goals = recBuilds.filter(p => p.goal).map(p => p.goal);
+  assert.ok(goals.length);
+  for (const goal of goals) {
+    assert.deepEqual(Object.keys(goal), ["level", "bosses"]);
+    assert.ok(goal.level === null || Number.isInteger(goal.level));
+    assert.ok(goal.bosses.length && goal.bosses.every(id => missions.has(id)));
+    assert.equal(new Set(goal.bosses.map(id => missions.get(id).boss)).size, goal.bosses.length);
+  }
+  // 힐데·세렌은 노멀과 하드, 칼로스는 이지와 노멀이 함께 적힌 9건이다.
+  const plan = recBuilds.find(p => !p.weeks.length && p.goal.bosses.includes("kalos.normal") &&
+    p.goal.bosses.includes("mayrin.normal"));
+  assert.deepEqual(plan.goal, { level: 285, bosses: [
+    "mayrin.normal", "hilde.hard", "blackMage.hard", "seren.hard", "kalos.normal", "adversary.easy",
+  ] });
+  const html = recommendView(me, plan.key, week1);
+  assert.match(html, /목표 묶음 · 보스 6종 · Lv\.285/);
+  assert.match(html, /목표 레벨.*5레벨 뒤처져요/);
+  assert.match(html, /목표까지 보스.*6종 남았어요.*\s+노멀 메이린 · 하드 힐데 · 하드 검은 마법사 외 3종/);
+  assert.match(html, /목표 티어<b>그랜드마스터<\/b>110,000점<\/div>/);
+  assert.equal(html.match(/<tbody>.*?<\/tbody>/s)[0].match(/<tr/g).length, 1);
+  const detail = html.indexOf("<h2>" + plan.name);
+  assert.ok(detail > 0);
+  assert.match(html.slice(0, detail), /1주차/);
+  assert.doesNotMatch(html.slice(detail), /주차/);
+});
+
+test("목표만 있는 빌드는 주차와 무관하게 하위 난이도까지 완료로 표시한다", () => {
+  const plan = recBuilds.find(p => p.tier === "bronze" && !p.weeks.length && p.goal.bosses.includes("lotus.normal"));
+  const build = { ...me, bossClears: ["lotus.hard", "lucid.normal"], lowerDifficulty: "highestOnly" };
+  for (const now of [week1, week2, new Date("2027-04-01")]) {
+    const result = compareBuild(build, plan, now);
+    assert.equal(result.delta, 20);
+    assert.equal(result.bossCount, 3);
+    assert.deepEqual(result.remaining, ["zakum.chaos"]);
+    const view = recommendView(build, plan.key, now);
+    assert.match(view, /1종 남았어요.*\s+카오스 자쿰<\/div>/);
+    assert.match(view, /✓ 노멀 스우/);
+    assert.match(view, /✓ 이지 루시드/);
+  }
+  const blank = recBuilds.find(p => !p.weeks.length && p.goal.level === null);
+  assert.equal(compareBuild(me, blank, week1).delta, null);
+  assert.match(recommendView(me, blank.key, week1), /목표 레벨<b class="">—<\/b>/);
+});
+
+test("주차 빌드부터 이름순으로 정렬하고 레벨만 있는 계획은 보스 목표가 없다고 알린다", () => {
+  for (const { builds } of groups) {
+    const ordered = [true, false].flatMap(weekly => builds.filter(p => !!p.weeks.length === weekly)
+      .map(p => p.name).sort((a, b) => a.localeCompare(b, "ko")));
+    assert.deepEqual(builds.map(p => p.name), ordered);
+  }
+  const levelOnly = recBuilds.find(p => p.weeks.length && p.weeks.every(w => !w.bosses.length));
+  assert.match(recommendView(me, levelOnly.key, week1), /1주차까지 보스.*영상에 보스 목표가 없어요/);
+});
+
+test("주차별 목표는 시즌 미션만 쓰고 난이도가 하나인 메이린은 노멀로 연결한다", () => {
+  const ids = new Set(BOSS_MISSIONS.map(m => m.id));
+  const weeks = recBuilds.flatMap(p => p.weeks);
+  for (const w of weeks) {
+    assert.deepEqual(Object.keys(w), ["week", "level", "expPct", "bosses"]);
+    assert.ok(Number.isInteger(w.week) && w.week >= 1 && w.week <= 13);
+    assert.ok(w.level === null || Number.isInteger(w.level));
+    assert.ok(w.expPct === null || Number.isFinite(w.expPct));
+    assert.ok(w.bosses.every(id => ids.has(id)));
+  }
+  const bosses = weeks.flatMap(w => w.bosses);
+  assert.doesNotMatch(bosses.join(), /queen|블러디/i);
+  assert.ok(bosses.includes("mayrin.normal"));
+});
+
+test("한국 목요일 경계와 1~13주 제한, 빈 레벨은 앞 주로 비교하고 경험치는 무시한다", () => {
+  const plan = { weeks: [
+    { week: 1, level: null, expPct: 45.4, bosses: ["vellum.chaos"] },
+    { week: 2, level: 280, expPct: 0, bosses: [] },
+    { week: 3, level: null, expPct: null, bosses: [] },
+    { week: 4, level: null, expPct: null, bosses: ["lotus.hard"] },
+    { week: 5, level: 285, expPct: null, bosses: [] },
+  ] };
+  const at = now => compareBuild(me, plan, now);
+  assert.equal(at(new Date("2026-12-01")).week, 1);
+  assert.equal(at(new Date(week2.getTime() - 1)).delta, null);
+  assert.equal(at(week2).delta, 0);
+  const fourth = at(new Date("2027-01-08"));
+  assert.equal(fourth.levelWeek, 2);
+  assert.equal(fourth.delta, 0);
+  assert.deepEqual(fourth.rows.map(w => w.week), [1, 2, 4, 5]);
+  assert.equal(at(new Date("2027-04-01")).week, 13);
+  assert.equal(at(new Date("2027-04-01")).delta, -5);
+});
+
+test("보스 비교는 이번 주까지 중복 없이 세고 점수 설정과 관계없이 하위 난이도를 완료로 본다", () => {
+  const plan = { weeks: [
+    { week: 1, bosses: ["lotus.normal", "damien.normal"] },
+    { week: 2, bosses: ["damien.normal", "lotus.hard", "lucid.easy"] },
+    { week: 3, bosses: ["will.normal"] },
+  ] };
+  const build = { ...me, bossClears: ["lotus.hard"] };
+  assert.deepEqual(compareBuild(build, plan, week1).remaining, ["damien.normal"]);
+  const result = compareBuild(build, plan, week2);
+  assert.equal(result.rows[0].bosses[0].done, true);
+  assert.deepEqual(result.remaining, ["damien.normal", "lucid.easy"]);
+  assert.deepEqual(compareBuild({ ...build, lowerDifficulty: "highestOnly" }, plan, week2).remaining,
+    ["damien.normal", "lucid.easy"]);
+});
+
+test("티어 칩은 빌드가 있는 순서대로 나오고 첫 선택과 목표 변경은 구분된다", () => {
+  const ids = TIERS.filter(t => recBuilds.some(p => p.tier === t.id)).map(t => t.id);
+  const html = recommendView(me, null, week1);
+  assert.deepEqual([...html.matchAll(/data-action="rec-tier" data-value="(\w+)"/g)].map(m => m[1]), ids);
+  assert.equal(selection("없는 티어").group.id, ids[0]);
+  for (const g of groups) {
+    const { plan } = selection(g.id);
+    assert.equal(plan, g.builds[0]);
+    const build = { ...me, goal: ids.find(id => id !== g.id), bossClears: ["zakum.chaos"], position: 3 };
+    const view = recommendView(build, plan.key, week1);
+    assert.ok(view.includes(`data-action="rec-pick" data-value="${plan.key}" aria-pressed="true"`));
+    assert.match(view, /data-action="rec-goal" data-value="[^"]+">이 빌드 목표 티어로 맞추기/);
+    const original = structuredClone(build);
+    const next = matchGoal(build, plan);
+    assert.deepEqual(next, { ...original, goal: g.id });
+    assert.deepEqual(build, original);
+    assert.match(recommendView(next, plan.key, week1), /data-action="rec-goal"[^>]+ disabled/);
+  }
+});
+
+test("280레벨 1주차 무과금 빌드 비교와 완료 표시", () => {
+  const build = { ...me, bossClears: ["zakum.chaos", "magnus.hard", "vellum.chaos", "papulatus.chaos",
+    "lotus.normal", "damien.normal", "slime.normal", "lucid.easy", "will.easy"] };
+  const plan = recBuilds.find(p => p.tier === "grandmaster" && p.tags.includes("무과금") &&
+    p.weeks.some(w => w.week === 1 && w.bosses.includes("mayrin.normal")));
+  const result = compareBuild(build, plan, week1);
+  assert.equal(result.delta, 5);
+  assert.deepEqual(result.remaining, ["darknell.normal", "mayrin.normal"]);
+  const view = recommendView(build, plan.key, week1);
+  assert.match(view, /5레벨 앞서요/);
+  assert.match(view, /2종 남았어요.*\s+노멀 듄켈 · 노멀 메이린/);
+  assert.match(view, /그랜드마스터<\/b>110,000점 · 12주차/);
+  assert.match(view, /7주차<\/b>.*하드 세렌.*12주차<\/b>/s);
+  assert.doesNotMatch(view, /목표 묶음<\/b>/);
+  assert.match(view, /✓ 카오스 자쿰/);
+  assert.doesNotMatch(view, />8주차</);
+});
+
+const week3 = new Date("2026-12-31T00:00:00+09:00");
+const week7 = new Date("2027-01-28T00:00:00+09:00");
+const weeklyPlan = selection(null, "l-1217-gm").plan;
+const level285 = { ...me, character: { level: 285, exp: "0" }, bossClears: [] };
+
+test("L 빌드 3주차는 하드 듄켈만 남고 완료하면 0종이다", () => {
+  const bossClears = ["zakum.chaos", "mayrin.normal", "lotus.hard", "damien.hard", "hilde.normal", "verusHilla.hard"];
+  const build = { ...level285, bossClears };
+  assert.deepEqual(compareBuild(build, weeklyPlan, week3).remaining, ["darknell.hard"]);
+  assert.match(recommendView(build, weeklyPlan.key, week3), /1종 남았어요<\/b>\s+하드 듄켈<\/div>/);
+  const normal = { ...build, bossClears: [...bossClears, "darknell.normal"] };
+  assert.deepEqual(compareBuild(normal, weeklyPlan, week3).remaining, ["darknell.hard"]);
+  const done = { ...build, bossClears: [...bossClears, "darknell.hard"] };
+  assert.deepEqual(compareBuild(done, weeklyPlan, week3).remaining, []);
+  const html = recommendView(done, weeklyPlan.key, week3);
+  assert.match(html, /0종 남았어요/);
+  assert.match(html, /1주차<\/b>.*✓ 노멀 듄켈.*3주차<\/b>.*✓ 하드 듄켈/s);
+});
+
+for (const [now, week, count] of [[week3, 3, 7], [week7, 7, 13]]) {
+  test(`L 빌드 ${week}주차 체크 없음은 ${count}종이다`, () => {
+    const result = compareBuild(level285, weeklyPlan, now);
+    assert.equal(result.week, week);
+    assert.equal(result.bossCount, count);
+    assert.equal(result.remaining.length, count);
+    assert.ok(result.remaining.includes("darknell.hard"));
+    assert.equal(result.remaining.includes("seren.hard"), week === 7);
+    assert.ok(!result.remaining.includes("darknell.normal") && !result.remaining.includes("seren.normal"));
+    assert.ok(recommendView(level285, weeklyPlan.key, now).includes(count + "종 남았어요"));
+  });
+}
+
+test("모든 주차에 이미 나온 미션뿐이면 목표 행을 숨기고 카드에 계획 기간을 표시한다", () => {
+  for (const key of ["a-1215-gm", "i-1218-gm", "l-1217-gm"]) {
+    const { plan } = selection(null, key);
+    assert.ok(plan.goal.bosses.length);
+    assert.equal(compareBuild(me, plan, week1).goal, null);
+    const html = recommendView(me, key, week1);
+    assert.doesNotMatch(html, /목표 묶음<\/b>|>1주 계획/);
+    const card = html.split('aria-pressed="true">').at(-1).split("</button>")[0];
+    assert.ok(card.includes(plan.weeks.length === 1 ? "1주차 목표" : "12주 계획"));
+  }
+});
+
+test("목표 행은 주차표와 다른 난이도를 남기고 새 미션만으로 남은 수를 표시한다", t => {
+  const { group, plan } = selection(null, weeklyPlan.key);
+  const partial = { ...plan, key: "partial", weeks: plan.weeks.filter(w => w.week !== 7),
+    goal: { ...plan.goal, bosses: [...plan.goal.bosses, "lotus.normal"] } };
+  group.builds.push(partial);
+  t.after(() => group.builds.pop());
+  const build = { ...me, bossClears: ["lotus.hard"] };
+  const result = compareBuild(build, partial, week1);
+  assert.deepEqual(result.goal.bosses, [{ id: "seren.hard", done: false }, { id: "lotus.normal", done: true }]);
+  assert.deepEqual(result.remaining, plan.weeks[0].bosses);
+  const view = recommendView(build, partial.key, week1);
+  assert.match(view, /12주차<\/b>.*목표 묶음<\/b>.*하드 세렌/s);
+  const row = view.split("목표 묶음</b>")[1].split("</tr>")[0];
+  assert.equal(row.match(/class="rec-boss/g).length, 2);
+  assert.match(row, /✓ 노멀 스우.*1종 남음/s);
+});

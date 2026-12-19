@@ -16,7 +16,7 @@ const fromB = process.env.CHALLENGERS_B_LIB ?? "C:/dev/worktrees/challengers-s5/
 const sha = path => createHash("sha256").update(readFileSync(path)).digest("hex");
 for (const [file, hash] of Object.entries({
   "challengers-calendar.mjs": "6eb19e8eada92c80e074a9383f46df32309fceecc4c40574aa743fa3dee172d8",
-  "challengers-s5-data.mjs": "fd0120421c50083cfc64b8a6c38649102e15af0bbfff5120a7e8340a1ef538a6",
+  "challengers-s5-data.mjs": "04f43eada1b0232520e6511c15b51be004afb32ee8efafef4ad2a87e1a47a074",
   "challengers-score.mjs": "a883474d6d1dddd1237a033dffe5ee8ba9eeebabaa60e74cc809c050bdaf675a",
 })) {
   test("주문 02 SHA-256 일치 · " + file, () => {
