@@ -174,3 +174,23 @@ test("문장 화면은 보스 24개, 성장 10단계, 예측 13주와 선택 주
   assert.match(html, /9주차에 처음으로 6,500개/);
   assert.doesNotMatch(html, /undefined|NaN/);
 });
+
+test("점수 줄마다 전부 체크 단추를 두고, 자동 완료는 빼고, 다 켜져 있으면 모두 해제로 바뀐다", () => {
+  const rows = html => [...html.matchAll(/data-action="emblem-row" data-key="(\w+)" data-value="([^"]+)"[\s\S]*?>([^<]+)<\/button>/g)]
+    .map(([, key, ids, label]) => ({ key, ids: ids.split(","), label }));
+  const empty = rows(emblemView({ ...newBuild(), emblem: newEmblem() }, now));
+  const groups = new Set(FIRST_BOSSES.map(b => b.amount));
+  assert.equal(empty.filter(r => r.key === "first").length, groups.size);
+  assert.equal(empty.filter(r => r.key === "weekly").length, 1);
+  assert.ok(empty.every(r => r.label === "전부 체크"));
+  for (const amount of groups) {
+    const ids = FIRST_BOSSES.filter(b => b.amount === amount).map(b => b.id);
+    assert.ok(empty.some(r => r.key === "first" && r.ids.join() === ids.join()));
+  }
+  const top = FIRST_BOSSES.filter(b => b.amount === 50).map(b => b.id);
+  const full = rows(emblemView({ ...newBuild(), emblem: { ...newEmblem(), first: top } }, now));
+  assert.equal(full.find(r => r.ids.includes(top[0])).label, "모두 해제");
+  const hard = FIRST_BOSSES.find(b => b.amount > 50 && FIRST_BOSSES.some(l => l.amount === 50 && l.id.split(".")[0] === b.id.split(".")[0]));
+  const auto = rows(emblemView({ ...newBuild(), emblem: { ...newEmblem(), first: [hard.id] } }, now)).find(r => r.key === "first" && r.ids.every(id => top.includes(id)));
+  assert.ok(!auto || !auto.ids.some(id => id.split(".")[0] === hard.id.split(".")[0]));
+});

@@ -298,6 +298,13 @@ document.addEventListener("click", async event => {
     case "order": change({ ...data, order: value }); break;
     case "skip": change({ ...data, bossSkips: toggle(data.bossSkips, value) }); break;
     case "import-first": return changeEmblem("first", importFirstBosses(data.bossClears));
+    case "emblem-row": {
+      const key = button.dataset.key;
+      const ids = value.split(",");
+      const now = data.emblem[key];
+      const all = ids.every(id => now.includes(id));
+      return changeEmblem(key, all ? now.filter(id => !ids.includes(id)) : [...now, ...ids.filter(id => !now.includes(id))]);
+    }
     case "boss": change(toggleBoss(data, value)); break;
     case "clear":
       if (confirm("잡은 보스 체크를 모두 지울까요?")) change({ ...data, bossClears: [] });

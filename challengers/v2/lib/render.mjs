@@ -133,11 +133,20 @@ function emblemChecks(key, rows, checked, completed = checked) {
       ${done ? "checked" : ""} ${auto ? "disabled" : ""}>
       <span>${icon(id)}${name}${auto ? ' <span class="tag">자동</span>' : ""}</span></label>`;
   };
-  return [...new Set(rows.map(row => row.amount))].map(amount =>
-    `<div class="emblem-group" role="group" aria-labelledby="${key}-${amount}">
+  const rowButton = (amount, ids) => {
+    const open = ids.filter(id => !(completed.includes(id) && !checked.includes(id)));
+    if (open.length < 2) return "";
+    const all = open.every(id => checked.includes(id));
+    return `<button class="row-all" data-action="emblem-row" data-key="${key}" data-value="${open.join(",")}"
+      aria-label="+${amount} 줄 ${all ? "모두 해제" : "전부 체크"}">${all ? "모두 해제" : "전부 체크"}</button>`;
+  };
+  return [...new Set(rows.map(row => row.amount))].map(amount => {
+    const group = rows.filter(row => row.amount === amount);
+    return `<div class="emblem-group" role="group" aria-labelledby="${key}-${amount}">
       <b id="${key}-${amount}">+${amount}</b>
-      <div class="emblem-checks">${rows.filter(row => row.amount === amount).map(chip).join("")}</div>
-    </div>`).join("");
+      <div class="emblem-checks">${group.map(chip).join("")}${rowButton(amount, group.map(row => row.id))}</div>
+    </div>`;
+  }).join("");
 }
 
 function nextStageText(row) {
