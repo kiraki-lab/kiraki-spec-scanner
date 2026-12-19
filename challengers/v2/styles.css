@@ -204,6 +204,7 @@ nav .badge, nav .icon { --size: 18px; margin: 0; }
 .finish { border-top: 2px dashed currentColor; padding: 10px 0; font-weight: 800; font-size: 13px; }
 .finish.reason { color: var(--warn); }
 #search { flex: 1; max-width: 300px; margin-left: auto; }
+#clear-up-to { width: auto; flex: 0 1 220px; }
 #boss-list, .missions { grid-template-columns: 1fr 1fr; gap: 10px 24px; }
 .boss-group { border-top: 1px solid var(--line); padding-top: 10px; }
 .boss-group button { font-size: 13px; padding: 6px 10px; min-width: 64px; }
