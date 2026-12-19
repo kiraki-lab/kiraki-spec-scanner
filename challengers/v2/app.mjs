@@ -8,11 +8,14 @@ import { applyPlan, burden, levelText, plan, seasonInfo, summary } from "./lib/v
 import { bossList, coinView, emblemView, goalOptions, quickGoals, results, rewards, routeView, tableRows } from "./lib/render.mjs";
 import { currentWeek, importFirstBosses } from "./lib/emblem.mjs";
 import { drawCard } from "./lib/build-image.mjs";
+import { matchGoal, selection } from "./lib/recommend.mjs";
+import { recommendView } from "./lib/recommend-view.mjs";
 
 const byId = id => document.getElementById(id);
 let store;
 let shared = null;
 let tab = "build";
+let recKey = null;
 let undo = null;
 let dirty = false;
 let protectOriginal = false;
@@ -55,11 +58,25 @@ function renderEmblem(now) {
   if (focused) byId(focused)?.focus({ preventScroll: true });
 }
 
+function renderRecommend(now, info) {
+  const panel = byId("recommend");
+  const scrollTop = panel.querySelector(".rec-list")?.scrollTop ?? 0;
+  panel.innerHTML = recommendView(build(), recKey, now, info);
+  const list = panel.querySelector(".rec-list");
+  if (!list) return;
+  const selected = list.querySelector('[aria-pressed="true"]');
+  list.scrollTop = scrollTop;
+  if (selected.offsetTop < list.scrollTop) list.scrollTop = selected.offsetTop;
+  const bottom = selected.offsetTop + selected.offsetHeight;
+  if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+}
+
 let lastWeek;
 function updateSeason() {
   const now = new Date();
   const week = currentWeek(now);
   if (tab === "emblem" && week !== lastWeek) renderEmblem(now);
+  if (tab === "recommend" && week !== lastWeek) renderRecommend(now);
   lastWeek = week;
   byId("season").innerHTML = seasonInfo(now).map(text => `<span>${text}</span>`).join("");
 }
@@ -115,6 +132,7 @@ function render(center = false) {
   if (tab === "tiers") byId("tiers").innerHTML = rewards(info);
   if (tab === "emblem") renderEmblem(new Date());
   if (tab === "coins") byId("coins").innerHTML = coinView(data, info);
+  if (tab === "recommend") renderRecommend(new Date(), info);
 }
 
 function change(next, center = false, previous = null) {
@@ -150,6 +168,7 @@ function setCharacter(level, exp) {
 
 function resetView(save = false) {
   tab = "build";
+  recKey = null;
   undo = null;
   byId("search").value = "";
   if (save) scheduleSave();
@@ -265,6 +284,11 @@ document.addEventListener("click", async event => {
       if (button.classList.contains("edit")) byId("search").focus();
       break;
     case "goal": change({ ...data, goal: value }); break;
+    case "rec-tier": case "rec-pick":
+      recKey = action === "rec-tier" ? selection(value).plan.key : value;
+      renderRecommend(new Date());
+      break;
+    case "rec-goal": change(matchGoal(data, selection(data.goal, value).plan)); break;
     case "position":
       change({ ...data, position: Number(value) });
       if (matchMedia("(max-width: 900px)").matches) byId("route").scrollIntoView({ block: "start" });
