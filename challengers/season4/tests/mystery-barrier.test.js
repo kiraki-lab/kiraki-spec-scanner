@@ -4,7 +4,7 @@ const assert = require('assert');
 
 const context = { window: {} };
 vm.createContext(context);
-vm.runInContext(fs.readFileSync('challengers/v2/mystery-barrier-data.js', 'utf8'), context);
+vm.runInContext(fs.readFileSync('challengers/season4/mystery-barrier-data.js', 'utf8'), context);
 
 const data = context.window.MYSTERY_BARRIER_DATA;
 assert.equal(data.stages.length, 5);
