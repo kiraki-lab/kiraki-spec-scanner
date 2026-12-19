@@ -7,6 +7,7 @@ import {
 import { applyPlan, burden, levelText, plan, seasonInfo, summary } from "./lib/view-model.mjs";
 import { bossList, coinView, emblemView, goalOptions, quickGoals, results, rewards, routeView, tableRows } from "./lib/render.mjs";
 import { currentWeek, importFirstBosses } from "./lib/emblem.mjs";
+import { badge, icon } from "./lib/icons.mjs";
 import { drawCard } from "./lib/build-image.mjs";
 import { matchGoal, selection } from "./lib/recommend.mjs";
 import { recommendView } from "./lib/recommend-view.mjs";
@@ -115,6 +116,7 @@ function render(center = false) {
   byId("level").value = data.character.level;
   byId("exp").value = data.character.exp;
   byId("goal").value = data.goal;
+  byId("goal-icon").innerHTML = badge(data.goal);
   byId("lower").checked = data.lowerDifficulty === "include";
   byId("requirement").textContent = info.goal.requirement ? info.goal.requirement + " 솔격 필요" : "";
   byId("count").textContent = info.count + "종 체크됨";
@@ -351,6 +353,16 @@ try { setTheme(localStorage.getItem("kiraki-challengers-theme") === "kiraki"); }
 catch { setTheme(false); }
 
 byId("goal").innerHTML = goalOptions;
+const navPaths = {
+  route: "M3 13a1.5 1.5 0 1 0 0-.01M13 3a1.5 1.5 0 1 0 0-.01M4.5 13H10a2.5 2.5 0 0 0 0-5H6a2.5 2.5 0 0 1 0-5h5.5",
+  star: "M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z",
+};
+for (const button of document.querySelectorAll("nav [data-item], nav [data-boss], nav [data-svg]")) {
+  const { item, boss: face, svg } = button.dataset;
+  const mark = item ? badge(item) : face ? icon(face)
+    : `<svg class="nav-svg" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${navPaths[svg]}"/></svg>`;
+  button.insertAdjacentHTML("afterbegin", mark);
+}
 byId("exp-hint").textContent = expStart + "레벨부터 경험치도 점수에 들어가요.";
 byId("planner").textContent = expStart + "까지 며칠 ↗";
 byId("search").addEventListener("input", filterBosses);

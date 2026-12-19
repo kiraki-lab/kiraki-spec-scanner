@@ -2,19 +2,10 @@ import { BOSS_MISSIONS, HILDE_ENTRY, SEASON_MISSIONS, WEEKLY, WEEKLY_GROWTH } fr
 import { canEnterBoss } from "./challengers-score.mjs";
 import { bossLabel, bossNames, buffLabels, difficulties, tiers } from "./build-extra.mjs";
 import { emblemResult, FIRST_BOSSES, HUNT, TARGET, WEEKLY_BOSSES } from "./emblem.mjs";
+import { badge, icon } from "./icons.mjs";
 import { ladder, levelText, number as n } from "./view-model.mjs";
 
-const sprite = {
-  zakum: 0, magnus: 4, vellum: 5, papulatus: 6, lotus: 7, damien: 8, slime: 9,
-  lucid: 10, will: 11, dusk: 13, verusHilla: 14, darknell: 15, blackMage: 16,
-  seren: 17, kalos: 18, adversary: 19, kaling: 20, mayrin: 21,
-};
-function icon(boss) {
-  const i = sprite[boss];
-  if (i === undefined) return `<span class="initial" aria-hidden="true">${bossNames[boss][0]}</span>`;
-  return `<span class="icon" aria-hidden="true" style="background-position:${i % 6 * 20}% ${Math.floor(i / 6) / 3 * 100}%"></span>`;
-}
-
+const bossCell = id => `<span class="boss-name">${icon(id)}${bossLabel(id)}</span>`;
 const options = (rows, id) => rows.map(row =>
   `<option value="${row.id}" ${id === row.id ? "selected" : ""}>${row.name} · ${n(row.points)}점</option>`).join("");
 export const goalOptions = options(tiers.slice(1));
@@ -25,17 +16,17 @@ export function results({ score, coins, current, goal, progress }) {
   const label = score.status === "reached" ? "달성!" : n(score.remaining) + "점";
   return `<div class="card"><span>지금 점수</span><b>${n(score.total)}</b>
     <small>레벨 ${n(score.level.points)} + 보스 ${n(score.boss.points)}</small></div>
-    <div class="card"><span>지금 티어</span><b>${current.name}</b>
+    <div class="card">${badge(current.id)}<span>지금 티어</span><b>${current.name}</b>
     <small>아티팩트 최대 ${current.cap}레벨</small></div>
-    <div class="card target"><span>${goal.name}까지</span><b>${label}</b>
+    <div class="card target">${badge(goal.id)}<span>${goal.name}까지</span><b>${label}</b>
     <progress value="${progress}" max="100" aria-label="목표 점수 달성률"></progress>
     ${score.hildeMet ? "" : `<small>${goal.requirement}를 혼자 잡아야 해요.</small>`}</div>
-    <div class="card"><span>챌린저스 코인</span><b>${n(coins.total)}</b><small>상급 코인 ${n(coins.advCoins)}개</small></div>`;
+    <div class="card">${badge("coin")}<span>챌린저스 코인</span><b>${n(coins.total)}</b><small>상급 코인 ${n(coins.advCoins)}개</small></div>`;
 }
 
 export function quickGoals(goal) {
   return tiers.slice(1).map(tier =>
-    `<button data-action="goal" data-value="${tier.id}" aria-pressed="${tier.id === goal}">${tier.name}</button>`).join("");
+    `<button data-action="goal" data-value="${tier.id}" aria-pressed="${tier.id === goal}">${badge(tier.id)}${tier.name}</button>`).join("");
 }
 
 export function tableRows(rows) {
@@ -44,7 +35,7 @@ export function tableRows(rows) {
     <td><button aria-pressed="${row.selected}">${row.level}${Number(row.exp) ? `<small>${row.exp}%</small>` : ""}
       ${row.now ? '<span class="tag">지금</span>' : ""}</button></td>
     <td>${n(row.levelPoints)}</td><td>${n(row.requiredBossPoints)}</td>
-    ${row.feasible ? `<td>${row.bossCount}종</td><td>${row.hardestBossId ? bossLabel(row.hardestBossId) : "—"}</td>`
+    ${row.feasible ? `<td>${row.bossCount}종</td><td>${row.hardestBossId ? bossCell(row.hardestBossId) : "—"}</td>`
       : `<td class="reason" colspan="2">${row.reason}</td>`}
   </tr>`).join("");
 }
@@ -66,13 +57,13 @@ export function routeView(build, { goal }, { row, route, picks, character }) {
     <select id="cap"><option value="">제한 없음</option>${options(caps, build.difficultyCap)}</select>
     ${done}
     <ol>${picks.map((item, i) => `<li>
-      <span class="step">${i + 1}</span><span class="boss-name">${icon(item.boss)}${bossLabel(item.id)}</span>
+      <span class="step">${i + 1}</span>${bossCell(item.id)}
       <b>+${n(item.points)}</b><button data-action="skip" data-value="${item.id}"
         aria-label="${bossLabel(item.id)} 못 잡아요">못 잡아요</button></li>`).join("")}</ol>
     <p class="finish ${row.feasible ? "" : "reason"}">${line}</p>
     ${canApply ? '<button class="primary" data-action="apply">내 진행도에 체크하기</button>' : ""}
     ${build.bossSkips.length ? `<h3>제외한 보스</h3><div class="actions small">${build.bossSkips.map(id =>
-      `<button data-action="skip" data-value="${id}">${bossLabel(id)} · 되돌리기</button>`).join("")}</div>` : ""}`;
+      `<button data-action="skip" data-value="${id}">${icon(id)}${bossLabel(id)} · 되돌리기</button>`).join("")}</div>` : ""}`;
 }
 
 export function bossList(build, { score }) {
@@ -102,7 +93,7 @@ export function rewards(info) {
   return `<h2>티어 사다리 · ${info.current.name}에서 달라지는 버프</h2>
     <p class="hint">넘친 아티팩트 명예는 사라지니 상한 앞에서는 티어부터 올리세요.</p>
     <div class="ladder">${ladder(info).map(tier => `<article class="${tier.now ? "current" : ""} ${tier.target ? "target" : ""}">
-      <h3>${tier.name}</h3><small>${n(tier.points)}점 ${tier.now ? "· 지금" : ""} ${tier.target ? "· 목표" : ""}</small>
+      <h3>${badge(tier.id)}${tier.name}</h3><small>${n(tier.points)}점 ${tier.now ? "· 지금" : ""} ${tier.target ? "· 목표" : ""}</small>
       ${tier.requirement ? `<small>${tier.requirement} 솔격</small>` : ""}
       <span class="tag">아티팩트 최대 ${tier.cap}레벨</span>
       <dl>${Object.entries(tier.delta).map(([key, value]) => deltaText(key, value)).join("")}</dl>
@@ -117,7 +108,7 @@ export function coinView(build, { coins }) {
   const { weeklyDone, passUsed } = build.weeks;
   const categories = [...new Set(SEASON_MISSIONS.map(row => row.category))];
   return `<div class="card">
-    <h2>챌린저스 코인 ${n(coins.total)}개 · 상급 코인 ${n(coins.advCoins)}개</h2>
+    <h2>${badge("coin")}챌린저스 코인 ${n(coins.total)}개 · 상급 코인 ${n(coins.advCoins)}개</h2>
     <div class="breakdown">${[["레벨", coins.level], ["보스", coins.boss], ["주간 성장", coins.weekly], ["시즌", coins.season]]
       .map(([key, value]) => `<div>${key}<b>${n(value)}개</b></div>`).join("")}</div>
     <h3>주간 성장 미션 · 주마다 ${n(WEEKLY.coins)}개</h3>
@@ -140,7 +131,7 @@ function emblemChecks(key, rows, checked, completed = checked) {
     const name = bossLabel(id).replace("가디언 엔젤 슬라임", "가엔슬");
     return `<label><input type="checkbox" id="emblem-${key}-${id}" data-emblem="${key}" value="${id}"
       ${done ? "checked" : ""} ${auto ? "disabled" : ""}>
-      <span>${name}${auto ? ' <span class="tag">자동</span>' : ""}</span></label>`;
+      <span>${icon(id)}${name}${auto ? ' <span class="tag">자동</span>' : ""}</span></label>`;
   };
   return [...new Set(rows.map(row => row.amount))].map(amount =>
     `<div class="emblem-group" role="group" aria-labelledby="${key}-${amount}">
@@ -170,11 +161,11 @@ export function emblemView({ emblem, character }, now) {
       <small>레벨과 보스 조건은 제외했어요.</small></div>
     <div class="card target"><span>지금 할 수 있는 단계</span><b>${possible ? possible + "단계" : "없음"}</b>
       <small>${nextStageText(next)}</small></div>
-    <div class="card"><span>${week}주차까지 모은 문장</span><b>${n(total)}개</b>
+    <div class="card">${badge("crest")}<span>${week}주차까지 모은 문장</span><b>${n(total)}개</b>
       <small>사냥 ${n(hunt)}개 · 주간 ${n(weekly)}개 · 최초 ${n(first)}개</small></div>
   </div>
   <div class="card">
-    <h2>도전의 문장 · 아이템 버닝 PLUS</h2>
+    <h2>${badge("crest")}도전의 문장 · 아이템 버닝 PLUS</h2>
     <div class="emblem-settings">
       <label>주차<select id="emblem-week">
         ${option("", `자동(지금 ${autoWeek}주차)`, emblem.week === null)}
@@ -205,7 +196,7 @@ export function emblemView({ emblem, character }, now) {
       <table class="emblem-stages" aria-label="도전자의 장비 성장 조건">
         <thead><tr><th>단계</th><th>레벨</th><th>보스</th><th>필요 문장</th><th>성장 내용</th><th>상태</th></tr></thead>
         <tbody>${stages.map(row => `<tr${row.stage === possible ? ' class="now" aria-current="step"' : ""}>
-          <td>${row.stage}단계</td><td>Lv.${row.level}</td><td>${bossLabel(row.id)}</td>
+          <td>${row.stage}단계</td><td>Lv.${row.level}</td><td>${bossCell(row.id)}</td>
           <td>${row.required ? n(row.required) + "개" : "—"}</td>
           <td>${row.growth.replace(/(\S+)\( (\S+)/, '<span class="growth-term">$1($2</span>')}</td>
           <td class="${row.status === "가능" ? "gain" : "reason"}">${row.status}</td>
