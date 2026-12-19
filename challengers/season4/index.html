@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="챌린저스 월드 레벨·보스 포인트 계산, 구간별 권장 빌드, 캐릭터별 진행도 저장을 제공하는 비공식 계산기" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>챌린저스 구간 빌드 계산기 (시즌4)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="./theme-boot.js?v=0.5.0"></script>
+  <script src="./theme.js?v=0.5.0"></script>
+  <script src="./theme-components.js?v=0.5.0"></script>
+  <script src="./theme-responsive.js?v=0.5.0"></script>
+  <script src="./theme-inputs.js?v=0.5.0"></script>
+  <script src="./theme-clean.js?v=0.5.0"></script>
+  <script src="./theme-kiraki-scoped.js?v=0.5.0"></script>
+  <script src="./theme-readability-v2.js?v=1.0.0"></script>
+  <script src="./site-readability-polish.js?v=0.1.0" defer></script>
+  <script src="./theme-mode.js?v=1.2.6" defer></script>
+  <script src="./data.js?v=0.5.3" defer></script>
+  <script src="./app-core.js?v=1.0.1" defer></script>
+  <script src="./app-render.js?v=1.0.1" defer></script>
+  <script src="./recommendation-compact.js?v=0.2.0" defer></script>
+  <script src="./recommendation-dusk-priority.js?v=0.1.0" defer></script>
+  <script src="./app-builder.js?v=0.5.1" defer></script>
+  <script src="./app-events.js?v=1.0.0" defer></script>
+  <script src="./app-enhancements.js?v=0.5.1" defer></script>
+  <script src="./tier-benefit-delta.js?v=0.1.2" defer></script>
+  <script src="./app-preset-groups.js?v=0.9.0" defer></script>
+  <script src="./boss-icons.js?v=0.1.0" defer></script>
+  <script src="./boss-check-icons.js?v=0.1.1" defer></script>
+  <script src="./preset-build-view.js?v=0.1.10" defer></script>
+  <script src="./preset-route-corrections.js?v=0.1.2" defer></script>
+  <script src="./kiraki-admin-edit-all.js?v=0.1.1" defer></script>
+  <script src="./mystery-barrier-data.js?v=1.2.0" defer></script>
+  <script src="./mystery-barrier.js?v=1.2.1" defer></script>
+  <script src="./challenger-rewards.js?v=0.2.3" defer></script>
+  <script src="./rewards-polish.js?v=0.1.0" defer></script>
+  <script src="./coinshop.js?v=0.3.1" defer></script>
+  <script src="./event-coinshop.js?v=0.1.1" defer></script>
+  <script src="./event-coinshop-polish.js?v=0.1.0" defer></script>
+  <script src="./boss-floor-select.js?v=0.1.1" defer></script>
+  <script src="./coinshop-bulk-tools.js?v=0.1.0" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-copy">
+        <p class="eyebrow">Kiraki Challengers</p>
+        <h1>챌린저스 구간 빌드 계산기</h1>
+        <p>지난 시즌4 판입니다. 시즌5 계산기는 <a href="../v2/">여기</a>에 있습니다.</p>
+      </div>
+      <div class="header-actions">
+        <span class="version-badge">UI v1.2</span>
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="현재 하얀모드, 핑크모드로 전환">
+          <span class="theme-toggle-main">현재: 하얀모드</span>
+          <small>핑크모드로 전환</small>
+        </button>
+        <button type="button" class="header-button" id="adminOpenButton">키라키 모드</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section class="panel input-hub" aria-labelledby="inputHubTitle">
+      <div class="input-hub-heading">
+        <div>
+          <p class="section-kicker">내 진행도 입력</p>
+          <h2 id="inputHubTitle">캐릭터와 레벨 설정</h2>
+          <p>입력 내용은 캐릭터별로 이 브라우저에 자동 저장됩니다.</p>
+        </div>
+        <div class="input-hub-utilities">
+          <span class="save-status" id="saveStatus" aria-live="polite">자동 저장 준비</span>
+          <details class="utility-menu">
+            <summary>저장·백업</summary>
+            <div class="utility-popover">
+              <button type="button" class="button ghost small" id="exportButton">백업 내보내기</button>
+              <label class="button ghost small file-button" for="importInput">백업 불러오기</label>
+              <input id="importInput" class="visually-hidden" type="file" accept="application/json,.json" />
+              <button type="button" class="button ghost small danger-text" id="resetProgressButton">현재 캐릭터 초기화</button>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="input-hub-grid">
+        <article class="input-card">
+          <div class="input-card-title"><span class="step-number">1</span><div><strong>캐릭터 선택</strong><small>캐릭터별 진행도를 따로 저장합니다.</small></div></div>
+          <div class="profile-input-row">
+            <select id="profileSelect" aria-label="저장할 캐릭터 선택"></select>
+            <button type="button" class="button secondary small" id="addProfileButton">새 캐릭터</button>
+          </div>
+          <div class="input-inline-actions">
+            <button type="button" class="button ghost small" id="renameProfileButton">이름 변경</button>
+            <button type="button" class="button ghost small danger-text" id="deleteProfileButton">캐릭터 삭제</button>
+          </div>
+        </article>
+
+        <article class="input-card">
+          <div class="input-card-title"><span class="step-number">2</span><div><strong>현재 레벨</strong><small>Lv.260부터 Lv.290까지 입력합니다.</small></div></div>
+          <div class="level-stepper">
+            <button type="button" class="stepper-button" id="levelDecreaseButton" aria-label="레벨 감소">−</button>
+            <label class="level-input-label"><span>Lv.</span><input id="levelInput" type="number" min="260" max="290" step="1" inputmode="numeric" aria-label="현재 레벨" /></label>
+            <button type="button" class="stepper-button" id="levelIncreaseButton" aria-label="레벨 증가">＋</button>
+          </div>
+          <p class="input-help">버튼은 Lv.280까지 2레벨씩, 그 이후에는 1레벨씩 움직입니다. 숫자를 직접 입력해도 됩니다.</p>
+        </article>
+
+        <article class="input-card result-input-card">
+          <div class="input-card-title"><span class="step-number">3</span><div><strong>실시간 결과</strong><small>입력과 동시에 총점이 갱신됩니다.</small></div></div>
+          <div class="live-result-row">
+            <div class="mini-score"><span>총점</span><strong id="toolbarTotalPoints">0</strong></div>
+            <div class="mini-score tier-mini"><span>현재 티어</span><strong id="toolbarTierName">미달성</strong></div>
+          </div>
+          <button type="button" class="button primary small full-input-button" data-go-view="bosses">보스 미션 체크 이어서</button>
+        </article>
+      </div>
+    </section>
+
+    <nav class="view-tabs" aria-label="계산기 화면 전환">
+      <button type="button" class="view-tab active" data-view-button="dashboard" aria-selected="true">요약·추천</button>
+      <button type="button" class="view-tab" data-view-button="presets" aria-selected="false">권장 빌드</button>
+      <button type="button" class="view-tab" data-view-button="bosses" aria-selected="false">보스 체크</button>
+    </nav>
+
+    <section class="view-panel active" data-view-panel="dashboard">
+      <div class="dashboard-grid">
+        <section class="panel progress-panel" aria-labelledby="progressTitle">
+          <div class="section-heading compact-heading"><div><p class="section-kicker">현재 상태</p><h2 id="progressTitle">포인트 계산</h2></div><span class="level-summary" id="levelMissionSummary">Lv.260까지 완료</span></div>
+          <div class="score-grid"><article class="score-card"><span>레벨 미션</span><strong id="levelPoints">0</strong></article><article class="score-card"><span>보스 미션</span><strong id="bossPoints">0</strong></article><article class="score-card total-card"><span>총 포인트</span><strong id="totalPoints">0</strong></article></div>
+          <div class="tier-result"><div><span class="muted-label">현재 포인트 티어</span><strong id="currentTierName">미달성</strong></div><div class="next-tier-copy" id="nextTierCopy">브론즈까지 5,000점</div></div>
+          <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="tierProgressFill"></div></div><div class="tier-scale" id="tierScale"></div>
+        </section>
+        <aside class="panel recommendation-panel" aria-labelledby="recommendationTitle">
+          <div class="section-heading compact-heading"><div><p class="section-kicker recommendation-kicker">권장 · 진행도와 별도</p><h2 id="recommendationTitle">다음 목표 추천</h2></div><span class="separate-badge">자동 추천</span></div>
+          <div class="recommendation-controls"><label class="field compact-field"><span>목표 티어</span><select id="targetTierSelect"></select></label><button type="button" class="button primary" id="applyRecommendationButton" disabled>추천 적용</button></div>
+          <div class="recommendation-result" id="recommendationResult" aria-live="polite"></div>
+          <p class="micro-copy">같은 포인트 보스는 같은 난이도로 취급하고, 상위 난이도는 하위 미션을 자동 포함합니다.</p>
+        </aside>
+      </div>
+      <section class="panel quick-guide"><div><strong>빠른 사용법</strong><span>캐릭터 선택 → 레벨 입력 → 보스 체크 → 권장 빌드 비교</span></div><button type="button" class="button secondary small" data-go-view="bosses">보스 미션 체크하기</button><button type="button" class="button ghost small" data-go-view="presets">프리셋 보기</button></section>
+    </section>
+
+    <section class="view-panel" data-view-panel="presets" hidden>
+      <section class="panel presets-panel" aria-labelledby="presetsTitle">
+        <div class="section-heading presets-heading">
+          <div><p class="section-kicker recommendation-kicker">권장 프리셋</p><h2 id="presetsTitle">구간별 빌드</h2></div>
+          <label class="field compact-field"><span>빌드 유형</span><select id="presetTypeFilter"></select></label>
+        </div>
+        <div class="preset-tier-filter-panel">
+          <div class="preset-tier-filter-heading">
+            <div><strong>티어 선택</strong><span>확인할 티어를 체크하면 빌드가 표시됩니다.</span></div>
+            <div class="preset-tier-actions"><button type="button" class="button ghost small" id="selectAllPresetTiersButton">전체 선택</button><button type="button" class="button ghost small" id="clearPresetTiersButton">선택 해제</button></div>
+          </div>
+          <div id="presetTierChecklist" class="preset-tier-checklist" role="group" aria-label="표시할 권장 빌드 티어"></div>
+          <select id="presetTierFilter" class="visually-hidden" tabindex="-1" aria-hidden="true"><option value="all">전체 티어</option></select>
+        </div>
+        <div class="preset-grid" id="presetGrid"></div><div class="empty-state" id="presetEmptyState">티어를 선택하면 권장 빌드가 표시됩니다.</div>
+      </section>
+    </section>
+
+    <section class="view-panel" data-view-panel="bosses" hidden>
+      <section class="panel boss-panel" aria-labelledby="bossTitle">
+        <div class="section-heading boss-heading"><div><p class="section-kicker">직접 체크</p><h2 id="bossTitle">보스 미션 진행도</h2></div></div>
+        <p class="section-intro">보스 이름을 검색하거나 점수 구간으로 좁혀보세요. 모든 구간은 처음부터 펼쳐져 있습니다.</p>
+        <div class="boss-filter-panel">
+          <label class="field boss-search-field">
+            <span>보스명 검색</span>
+            <div class="search-input-wrap"><span aria-hidden="true">⌕</span><input id="bossNameFilter" type="search" list="bossNameOptions" autocomplete="off" placeholder="예: 루시드, 스우, 세렌" /></div>
+            <datalist id="bossNameOptions"></datalist>
+          </label>
+          <label class="field compact-field"><span>추가 필터</span><select id="bossRangeFilter"><option value="all">전체 미션</option><option value="low">500점 이하</option><option value="mid">1,000~3,000점</option><option value="high">5,000점 이상</option><option value="checked">체크한 미션만</option></select></label>
+          <div class="boss-action-stack">
+            <div class="boss-bulk-actions">
+              <button type="button" class="button primary small" id="checkAllBossesButton">전체 체크</button>
+              <button type="button" class="button ghost small" id="clearBossesButton">전체 체크해제</button>
+            </div>
+            <div class="boss-expand-actions" aria-label="보스 구간 펼침 설정">
+              <button type="button" class="button secondary small" id="expandAllBossesButton">전체 펼치기</button>
+              <button type="button" class="button ghost small" id="collapseAllBossesButton">전체 접기</button>
+            </div>
+          </div>
+        </div>
+        <div id="bossGroups" class="boss-groups"></div><div class="empty-state" id="bossEmptyState" hidden>검색 조건에 맞는 보스 미션이 없습니다.</div>
+      </section>
+    </section>
+    <footer class="page-note">Kiraki Challengers Calculator · 제공된 챌린저스 포인트 표 기준</footer>
+  </main>
+
+  <dialog class="admin-dialog" id="adminDialog" aria-labelledby="adminTitle">
+    <div class="dialog-shell">
+      <div class="dialog-header"><div><p class="section-kicker">키라키 모드</p><h2 id="adminTitle">권장 빌드 편집</h2></div><button type="button" class="icon-button" id="adminCloseButton" aria-label="키라키 모드 창 닫기">×</button></div>
+      <section id="adminGate">
+        <p class="admin-notice">GitHub Pages의 간편 잠금입니다. 키라키 모드에서 만든 빌드는 이 브라우저에 저장되며 JSON으로 내보낼 수 있습니다.</p>
+        <form id="adminGateForm" class="admin-gate-form">
+          <label class="field"><span>키라키 비밀번호</span><input id="adminGateInput" type="password" inputmode="numeric" autocomplete="off" required /></label>
+          <button type="submit" class="button primary">키라키 모드 열기</button>
+        </form>
+        <p id="adminGateError" class="form-error" aria-live="polite"></p>
+      </section>
+      <section id="adminEditor" hidden>
+        <div class="admin-status-row"><span class="save-status">키라키 모드 편집 가능</span><button type="button" class="button ghost small" id="adminLockButton">잠그기</button></div>
+        <p class="admin-notice">직접 구성한 빌드는 이 브라우저에 저장됩니다. 공개 기본 빌드로 확정할 때는 JSON으로 내보내 저장소 데이터에 반영하세요.</p>
+        <form id="adminPresetForm" class="admin-form">
+          <input type="hidden" id="adminPresetId" />
+          <div class="admin-form-grid">
+            <label class="field wide-field"><span>빌드 이름</span><input id="adminPresetName" type="text" maxlength="40" required placeholder="예: 실버 사냥 중심" /></label>
+            <label class="field"><span>빌드 유형</span><select id="adminPresetType"></select></label>
+            <label class="field"><span>목표 티어</span><select id="adminPresetTier"></select></label>
+            <label class="field"><span>권장 레벨</span><input id="adminPresetLevel" type="number" min="260" max="290" required /></label>
+            <label class="field wide-field"><span>한 줄 구성</span><input id="adminPresetSummary" type="text" maxlength="100" placeholder="비우면 자동 생성됩니다." /></label>
+            <label class="field wide-field"><span>설명·교체 메모</span><textarea id="adminPresetNote" rows="2" maxlength="240" placeholder="같은 점수 교체 후보, 추천 이유 등을 적으세요."></textarea></label>
+          </div>
+          <div class="admin-boss-heading"><div><strong>보스 미션 선택</strong><span id="adminBossSummary">0개 · 0점</span></div><div><button type="button" class="button ghost small" id="adminLoadCurrentButton">현재 진행도 가져오기</button><button type="button" class="button ghost small" id="adminClearBossButton">선택 해제</button></div></div>
+          <div class="admin-boss-picker" id="adminBossPicker"></div>
+          <div class="admin-form-actions"><button type="submit" class="button primary" id="adminSavePresetButton">새 빌드 저장</button><button type="button" class="button ghost" id="adminResetFormButton">입력 초기화</button><span class="admin-total" id="adminPresetTotal">예상 총점 0점</span></div>
+        </form>
+        <section class="admin-list-section"><div class="admin-list-heading"><div><strong>키라키 추가 빌드</strong><span>현재 브라우저에 저장됩니다.</span></div><button type="button" class="button ghost small" id="adminExportBuildsButton">빌드 JSON 내보내기</button></div><div class="admin-preset-list" id="adminPresetList"></div></section>
+      </section>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript>이 계산기는 JavaScript를 켜야 사용할 수 있습니다.</noscript>
+</body>
+</html>

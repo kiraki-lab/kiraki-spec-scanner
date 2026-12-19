@@ -4,7 +4,7 @@ const assert = require('assert');
 
 const context = { window: {} };
 vm.createContext(context);
-vm.runInContext(fs.readFileSync('challengers/v2/data.js', 'utf8'), context);
+vm.runInContext(fs.readFileSync('challengers/season4/data.js', 'utf8'), context);
 const data = context.window.CHALLENGERS_DATA;
 
 const levelPoints = (level) => data.levelMissions

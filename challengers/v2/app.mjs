@@ -1,0 +1,314 @@
+import { expStart, minLevel, maxLevel } from "./lib/build-extra.mjs";
+import { canEnterBoss, expUnits } from "./lib/challengers-score.mjs";
+import {
+  active, addProfile, decodeBuild, encodeBuild, loadStore, newStore, removeActive,
+  saveStore, toggle, toggleBoss, validateStore, validName,
+} from "./lib/state.mjs";
+import { applyPlan, burden, levelText, plan, seasonInfo, summary } from "./lib/view-model.mjs";
+import { bossList, coinView, goalOptions, quickGoals, results, rewards, routeView, tableRows } from "./lib/render.mjs";
+import { drawCard } from "./lib/build-image.mjs";
+
+const byId = id => document.getElementById(id);
+let store;
+let shared = null;
+let tab = "build";
+let undo = null;
+let dirty = false;
+let protectOriginal = false;
+let pendingSave, messageTimer;
+const build = () => shared ?? active(store).build;
+
+function warn(message) {
+  byId("warning").hidden = !message;
+  byId("warning").textContent = message;
+}
+
+function notify(message, ms = 3500) {
+  clearTimeout(messageTimer);
+  byId("notice").textContent = message;
+  messageTimer = setTimeout(() => { byId("notice").textContent = ""; }, ms);
+}
+
+function flush() {
+  clearTimeout(pendingSave);
+  if (!dirty || protectOriginal) return;
+  try {
+    saveStore(localStorage, store);
+    dirty = false;
+    warn("");
+  } catch {
+    warn("자동 저장을 못 했어요. 백업 내보내기로 진행도를 보관해 주세요.");
+  }
+}
+
+function scheduleSave() {
+  dirty = true;
+  clearTimeout(pendingSave);
+  pendingSave = setTimeout(flush, 180);
+}
+
+function updateSeason() {
+  byId("season").innerHTML = seasonInfo(new Date()).map(text => `<span>${text}</span>`).join("");
+}
+
+function setTheme(pink) {
+  document.documentElement.classList.toggle("pink", pink);
+  byId("theme").textContent = pink ? "하얀 모드" : "핑크 모드";
+}
+
+function filterBosses() {
+  const key = byId("search").value.replace(/\s/g, "");
+  const groups = [...document.querySelectorAll(".boss-group")];
+  for (const group of groups) group.hidden = !group.dataset.name.replace(/\s/g, "").includes(key);
+  byId("empty").hidden = groups.some(group => !group.hidden);
+}
+
+function renderTable(data, info, center) {
+  const box = byId("table-box");
+  const scrollTop = box.scrollTop;
+  const rows = burden(data);
+  byId("quick").innerHTML = quickGoals(data.goal);
+  byId("burden").innerHTML = tableRows(rows);
+  byId("route").innerHTML = routeView(data, info, plan(data, rows));
+  const selected = box.querySelector(".selected");
+  box.scrollTop = center ? selected.offsetTop - box.querySelector("thead").offsetHeight : scrollTop;
+}
+
+function render(center = false) {
+  const data = build();
+  const info = summary(data);
+  byId("shared").hidden = !shared;
+  byId("manage").hidden = !!shared;
+  for (const id of ["profile", "import", "export"]) byId(id).disabled = !!shared;
+  byId("profile").replaceChildren(...(shared ? [new Option("공유받은 빌드")] :
+    store.profiles.map(profile => new Option(profile.name, profile.id, false, profile.id === store.activeProfileId))));
+  byId("level").value = data.character.level;
+  byId("exp").value = data.character.exp;
+  byId("goal").value = data.goal;
+  byId("lower").checked = data.lowerDifficulty === "include";
+  byId("requirement").textContent = info.goal.requirement ? info.goal.requirement + " 솔격 필요" : "";
+  byId("count").textContent = info.count + "종 체크됨";
+  byId("summary").innerHTML = results(info);
+  byId("undo").hidden = !undo;
+  for (const panel of document.querySelectorAll(".panel")) panel.hidden = panel.id !== tab;
+  for (const button of document.querySelectorAll("nav button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.value === tab));
+  }
+  if (tab === "build") renderTable(data, info, center);
+  if (tab === "boss") {
+    byId("boss-list").innerHTML = bossList(data, info);
+    filterBosses();
+  }
+  if (tab === "tiers") byId("tiers").innerHTML = rewards(info);
+  if (tab === "coins") byId("coins").innerHTML = coinView(data, info);
+}
+
+function change(next, center = false, previous = null) {
+  undo = previous;
+  if (shared) shared = next;
+  else {
+    active(store).build = next;
+    scheduleSave();
+  }
+  render(center);
+}
+
+function setCharacter(level, exp) {
+  const data = build();
+  if (!Number.isInteger(level) || level < minLevel || level > maxLevel || expUnits(exp) === null) {
+    notify(`레벨은 ${minLevel}~${maxLevel}, 경험치는 0% 이상 100% 미만으로 넣어 주세요.`);
+    byId("level").value = data.character.level;
+    byId("exp").value = data.character.exp;
+    return;
+  }
+  const bossClears = data.bossClears.filter(id => canEnterBoss(id, level));
+  if (bossClears.length !== data.bossClears.length && !confirm("입장 레벨이 모자란 힐데 체크를 풀까요?")) {
+    byId("level").value = data.character.level;
+    return;
+  }
+  change({ ...data, character: { level, exp }, bossClears, position: null }, true);
+}
+
+function resetView(save = false) {
+  tab = "build";
+  undo = null;
+  byId("search").value = "";
+  if (save) scheduleSave();
+  render(true);
+}
+
+function openHash() {
+  shared = null;
+  if (location.hash) {
+    try { shared = decodeBuild(location.hash); }
+    catch { notify("공유 링크를 읽을 수 없어요."); }
+  }
+  resetView();
+}
+
+function closeHash(save) {
+  history.replaceState(null, "", location.pathname + location.search);
+  shared = null;
+  resetView(save);
+}
+
+function profileAction(action) {
+  if (action === "delete") {
+    const message = store.profiles.length === 1 ? "마지막 캐릭터의 진행도를 초기화할까요?" : "이 캐릭터를 삭제할까요?";
+    if (!confirm(message)) return;
+    store = removeActive(store);
+  } else {
+    const name = prompt("캐릭터 이름을 적어 주세요.", action === "rename" ? active(store).name : "")?.trim();
+    if (name === undefined) return;
+    if (!validName(name)) return notify("이름은 1~24자로 적어 주세요.");
+    if (action === "rename") active(store).name = name;
+    else addProfile(store, name, shared ?? undefined);
+    if (action === "keep") return closeHash(true);
+  }
+  resetView(true);
+}
+
+function download(blob, name) {
+  const link = document.createElement("a");
+  link.download = name;
+  link.href = URL.createObjectURL(blob);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+
+async function importBackup(file) {
+  byId("file").value = "";
+  if (!file || shared) return;
+  let backup;
+  try { backup = validateStore(JSON.parse(await file.text())); }
+  catch { return notify("시즌5 백업 파일을 읽을 수 없어요."); }
+  if (shared || !confirm(`지금 캐릭터 목록을 백업한 캐릭터 ${backup.profiles.length}개로 바꿀까요?`)) return;
+  try { saveStore(localStorage, backup); }
+  catch { return notify("백업을 저장할 수 없어 기존 진행도를 유지했어요."); }
+  store = backup;
+  dirty = protectOriginal = false;
+  warn("");
+  resetView();
+  notify("백업을 불러왔어요.");
+}
+
+document.addEventListener("change", event => {
+  const el = event.target;
+  const data = build();
+  if (el.dataset.mission) {
+    change({ ...data, seasonDone: toggle(data.seasonDone, el.dataset.mission) });
+    document.querySelector(`[data-mission="${el.dataset.mission}"]`).focus({ preventScroll: true });
+    return;
+  }
+  switch (el.id) {
+    case "level": case "exp":
+      return setCharacter(Number(byId("level").value), byId("exp").value.trim());
+    case "profile":
+      if (shared) return;
+      store.activeProfileId = Number(el.value);
+      return resetView(true);
+    case "goal": return change({ ...data, goal: el.value });
+    case "lower": return change({ ...data, lowerDifficulty: el.checked ? "include" : "highestOnly" });
+    case "cap": return change({ ...data, difficultyCap: el.value || null });
+    case "weeklyDone": case "passUsed":
+      return change({ ...data, weeks: { ...data.weeks, [el.id]: Number(el.value) } });
+    case "file": return importBackup(el.files[0]);
+  }
+});
+
+document.addEventListener("click", async event => {
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+  const { action, value } = button.dataset;
+  const data = build();
+  switch (action) {
+    case "theme": {
+      const pink = !document.documentElement.classList.contains("pink");
+      setTheme(pink);
+      try { localStorage.setItem("kiraki-challengers-theme", pink ? "kiraki" : "clean"); }
+      catch { notify("이번에만 색상을 바꿨어요."); }
+      break;
+    }
+    case "new": case "rename": case "delete": case "keep": return profileAction(action);
+    case "close": return closeHash(false);
+    case "minus": case "plus":
+      return setCharacter(data.character.level + (action === "plus" ? 1 : -1), data.character.exp);
+    case "tab":
+      tab = value;
+      render(true);
+      if (button.classList.contains("edit")) byId("search").focus();
+      break;
+    case "goal": change({ ...data, goal: value }); break;
+    case "position":
+      change({ ...data, position: Number(value) });
+      if (matchMedia("(max-width: 900px)").matches) byId("route").scrollIntoView({ block: "start" });
+      break;
+    case "order": change({ ...data, order: value }); break;
+    case "skip": change({ ...data, bossSkips: toggle(data.bossSkips, value) }); break;
+    case "boss": change(toggleBoss(data, value)); break;
+    case "clear":
+      if (confirm("잡은 보스 체크를 모두 지울까요?")) change({ ...data, bossClears: [] });
+      break;
+    case "apply": {
+      const route = plan(data);
+      const next = applyPlan(data, route);
+      const removing = data.bossClears.some(id => !next.bossClears.includes(id));
+      const note = removing ? "입장 레벨이 모자란 힐데 체크도 풀려요. " : "";
+      if (route.row.feasible && confirm(`${note}${levelText(next.character)}로 맞추고 보스 ${route.picks.length}종을 더 체크할까요?`)) {
+        change(next, true, data);
+        byId("undo").scrollIntoView({ block: "nearest" });
+      }
+      break;
+    }
+    case "undo": if (undo) change(undo, true); break;
+    case "copy": {
+      const link = new URL(location.href);
+      link.hash = encodeBuild(data);
+      try {
+        await navigator.clipboard.writeText(link.href);
+        notify("빌드 링크를 복사했어요.");
+      } catch {
+        try { if (prompt("이 링크를 복사해 주세요.", link.href) === null) throw new Error("blocked"); }
+        catch { notify("복사가 막혀 있어요. 이 링크를 직접 복사해 주세요: " + link.href, 20000); }
+      }
+      break;
+    }
+    case "image": {
+      const canvas = document.createElement("canvas");
+      drawCard(canvas, data, summary(data), plan(data));
+      canvas.toBlob(blob => blob ? download(blob, "챌린저스-빌드.png") : notify("이미지를 저장할 수 없어요."), "image/png");
+      break;
+    }
+    case "export":
+      download(new Blob([JSON.stringify(store, null, 2)], { type: "application/json" }), "챌린저스-시즌5.json");
+      break;
+    case "import": byId("file").click(); break;
+  }
+  if (event.detail === 0 && !button.isConnected && value) {
+    const replacement = document.querySelector(`[data-action="${action}"][data-value="${value}"]`);
+    (replacement?.querySelector("button") ?? replacement)?.focus({ preventScroll: true });
+  }
+});
+
+try { store = loadStore(localStorage); }
+catch {
+  protectOriginal = true;
+  store = newStore();
+  warn("저장한 진행도를 읽지 못해 자동 저장을 멈췄어요. 새 진행도는 백업으로 보관해 주세요.");
+}
+try { setTheme(localStorage.getItem("kiraki-challengers-theme") === "kiraki"); }
+catch { setTheme(false); }
+
+byId("goal").innerHTML = goalOptions;
+byId("exp-hint").textContent = expStart + "레벨부터 경험치도 점수에 들어가요.";
+byId("planner").textContent = expStart + "까지 며칠 ↗";
+byId("search").addEventListener("input", filterBosses);
+for (const id of ["level", "exp"]) byId(id).addEventListener("keydown", event => {
+  if (event.key === "Enter") event.target.blur();
+});
+window.addEventListener("hashchange", openHash);
+window.addEventListener("pagehide", flush);
+document.addEventListener("visibilitychange", () => document.hidden ? flush() : updateSeason());
+updateSeason();
+setInterval(updateSeason, 30000);
+openHash();
