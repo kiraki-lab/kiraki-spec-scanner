@@ -5,7 +5,8 @@ import {
   saveStore, toggle, toggleBoss, validateStore, validName,
 } from "./lib/state.mjs";
 import { applyPlan, burden, levelText, plan, seasonInfo, summary } from "./lib/view-model.mjs";
-import { bossList, coinView, goalOptions, quickGoals, results, rewards, routeView, tableRows } from "./lib/render.mjs";
+import { bossList, coinView, emblemView, goalOptions, quickGoals, results, rewards, routeView, tableRows } from "./lib/render.mjs";
+import { currentWeek, importFirstBosses } from "./lib/emblem.mjs";
 import { drawCard } from "./lib/build-image.mjs";
 
 const byId = id => document.getElementById(id);
@@ -47,8 +48,20 @@ function scheduleSave() {
   pendingSave = setTimeout(flush, 180);
 }
 
+function renderEmblem(now) {
+  const panel = byId("emblem");
+  const focused = panel.contains(document.activeElement) ? document.activeElement.id : null;
+  panel.innerHTML = emblemView(build(), now);
+  if (focused) byId(focused)?.focus({ preventScroll: true });
+}
+
+let lastWeek;
 function updateSeason() {
-  byId("season").innerHTML = seasonInfo(new Date()).map(text => `<span>${text}</span>`).join("");
+  const now = new Date();
+  const week = currentWeek(now);
+  if (tab === "emblem" && week !== lastWeek) renderEmblem(now);
+  lastWeek = week;
+  byId("season").innerHTML = seasonInfo(now).map(text => `<span>${text}</span>`).join("");
 }
 
 function setTheme(pink) {
@@ -100,6 +113,7 @@ function render(center = false) {
     filterBosses();
   }
   if (tab === "tiers") byId("tiers").innerHTML = rewards(info);
+  if (tab === "emblem") renderEmblem(new Date());
   if (tab === "coins") byId("coins").innerHTML = coinView(data, info);
 }
 
@@ -111,6 +125,11 @@ function change(next, center = false, previous = null) {
     scheduleSave();
   }
   render(center);
+}
+
+function changeEmblem(key, value) {
+  const data = build();
+  change({ ...data, emblem: { ...data.emblem, [key]: value } });
 }
 
 function setCharacter(level, exp) {
@@ -195,12 +214,19 @@ async function importBackup(file) {
 document.addEventListener("change", event => {
   const el = event.target;
   const data = build();
+  if (el.dataset.emblem) {
+    const key = el.dataset.emblem;
+    return changeEmblem(key, toggle(data.emblem[key], el.value));
+  }
   if (el.dataset.mission) {
     change({ ...data, seasonDone: toggle(data.seasonDone, el.dataset.mission) });
     document.querySelector(`[data-mission="${el.dataset.mission}"]`).focus({ preventScroll: true });
     return;
   }
   switch (el.id) {
+    case "emblem-week": return changeEmblem("week", el.value ? Number(el.value) : null);
+    case "emblem-hunt": return changeEmblem("hunt", Number(el.value));
+    case "emblem-top-up": return changeEmblem("topUp", el.checked);
     case "level": case "exp":
       return setCharacter(Number(byId("level").value), byId("exp").value.trim());
     case "profile":
@@ -245,6 +271,7 @@ document.addEventListener("click", async event => {
       break;
     case "order": change({ ...data, order: value }); break;
     case "skip": change({ ...data, bossSkips: toggle(data.bossSkips, value) }); break;
+    case "import-first": return changeEmblem("first", importFirstBosses(data.bossClears));
     case "boss": change(toggleBoss(data, value)); break;
     case "clear":
       if (confirm("잡은 보스 체크를 모두 지울까요?")) change({ ...data, bossClears: [] });

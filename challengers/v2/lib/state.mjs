@@ -1,6 +1,7 @@
 import { BOSS_MISSIONS, LEVEL_MISSIONS, SEASON_MISSIONS, TIERS, WEEKLY } from "./challengers-s5-data.mjs";
 import { canEnterBoss, expUnits } from "./challengers-score.mjs";
 import { minLevel, maxLevel } from "./build-extra.mjs";
+import { FIRST_BOSSES, HUNT, newEmblem, WEEKLY_BOSSES } from "./emblem.mjs";
 
 export const storageKey = "kiraki-challengers-s5:v1";
 
@@ -9,6 +10,7 @@ export function newBuild() {
     character: { level: minLevel, exp: "0" }, goal: TIERS[0].id,
     bossClears: [], bossSkips: [], lowerDifficulty: "include", order: "easy",
     difficultyCap: null, seasonDone: [], weeks: { weeklyDone: 0, passUsed: 0 }, position: null,
+    emblem: newEmblem(),
   };
 }
 
@@ -20,6 +22,10 @@ export function active(store) {
   return store.profiles.find(profile => profile.id === store.activeProfileId);
 }
 
+const buildKeys = Object.keys(newBuild());
+const oldKeys = buildKeys.filter(key => key !== "emblem");
+const firstIds = new Set(FIRST_BOSSES.map(row => row.id));
+const weeklyIds = new Set(WEEKLY_BOSSES.map(row => row.id));
 const bossIds = new Set(BOSS_MISSIONS.map(row => row.id));
 const missions = new Set(SEASON_MISSIONS.map(row => row.id));
 const integer = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
@@ -38,7 +44,13 @@ export function validName(name) {
 }
 
 export function validateBuild(build) {
-  check(shape(build, Object.keys(newBuild())));
+  if (shape(build, oldKeys)) build = { ...build, emblem: newEmblem() };
+  check(shape(build, buildKeys));
+  const { emblem } = build;
+  check(shape(emblem, Object.keys(newEmblem())) &&
+    (emblem.week === null || integer(emblem.week, 1, WEEKLY.maxWeeks)) &&
+    integer(emblem.hunt, 0, HUNT.max) && emblem.hunt % HUNT.unit === 0 &&
+    list(emblem.weekly, weeklyIds) && list(emblem.first, firstIds) && typeof emblem.topUp === "boolean");
   const { character, goal, bossClears, bossSkips, lowerDifficulty, order,
     difficultyCap, seasonDone, weeks, position } = build;
   check(shape(character, ["level", "exp"]) && integer(character.level, minLevel, maxLevel));
@@ -65,7 +77,7 @@ export function validateStore(store) {
     check(shape(profile, ["id", "name", "build"]) && validName(profile.name) &&
       integer(profile.id, 1, 1e9) && !ids.has(profile.id));
     ids.add(profile.id);
-    validateBuild(profile.build);
+    profile.build = validateBuild(profile.build);
   }
   check(ids.has(store.activeProfileId));
   return store;

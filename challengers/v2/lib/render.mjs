@@ -1,6 +1,7 @@
 import { BOSS_MISSIONS, HILDE_ENTRY, SEASON_MISSIONS, WEEKLY, WEEKLY_GROWTH } from "./challengers-s5-data.mjs";
 import { canEnterBoss } from "./challengers-score.mjs";
 import { bossLabel, bossNames, buffLabels, difficulties, tiers } from "./build-extra.mjs";
+import { emblemResult, FIRST_BOSSES, HUNT, TARGET, WEEKLY_BOSSES } from "./emblem.mjs";
 import { ladder, levelText, number as n } from "./view-model.mjs";
 
 const sprite = {
@@ -130,4 +131,95 @@ export function coinView(build, { coins }) {
       ${SEASON_MISSIONS.filter(row => row.category === category).map(({ id, mission, coins }) =>
         `<label><input type="checkbox" data-mission="${id}" ${build.seasonDone.includes(id) ? "checked" : ""}>
         <span>${mission}</span><b>+${n(coins)}</b></label>`).join("")}</div>`).join("")}</div></div>`;
+}
+
+function emblemChecks(key, rows, checked, completed = checked) {
+  return `<div class="missions emblem-checks">${rows.map(({ id, amount }) => {
+    const done = completed.includes(id);
+    const auto = done && !checked.includes(id);
+    const name = bossLabel(id).replace("가디언 엔젤 슬라임", "가엔슬");
+    return `<label><input type="checkbox" id="emblem-${key}-${id}" data-emblem="${key}" value="${id}"
+      ${done ? "checked" : ""} ${auto ? "disabled" : ""}>
+      <span>${name}${auto ? ' <span class="tag">자동</span>' : ""}</span><b>+${amount}</b></label>`;
+  }).join("")}</div>`;
+}
+
+function nextStageText(row) {
+  if (!row) return "도전자의 장비를 10단계까지 성장시킬 수 있어요.";
+  const needs = [];
+  if (row.missing) needs.push(`문장 ${n(row.missing)}개`);
+  if (row.levels) needs.push(`레벨 +${row.levels} (Lv.${row.level})`);
+  if (row.missingBoss) needs.push(bossLabel(row.missingBoss) + " 솔격");
+  return `${row.stage}단계까지 ${needs.join(" · ")} 필요`;
+}
+
+export function emblemView({ emblem, character }, now) {
+  const { autoWeek, selected, forecast, stages, firstIds, next, possible, targetWeek } =
+    emblemResult(emblem, character.level, now);
+  const { week, hunt, weekly, first, total, stage, bought, mp } = selected;
+  const option = (value, label, active) =>
+    `<option value="${value}" ${active ? "selected" : ""}>${label}</option>`;
+  const huntOptions = Array.from({ length: HUNT.max / HUNT.unit + 1 }, (_, i) => i * HUNT.unit);
+  return `<div class="card">
+    <div class="actions emblem-head">
+      <h2>도전의 문장 · 아이템 버닝 PLUS</h2>
+      <label>주차<select id="emblem-week">
+        ${option("", `자동(지금 ${autoWeek}주차)`, emblem.week === null)}
+        ${forecast.map(row => option(row.week, row.week + "주차", row.week === emblem.week)).join("")}
+      </select></label>
+      <label>주당 사냥 문장<select id="emblem-hunt">
+        ${huntOptions.map(count => option(count, count + "개", count === emblem.hunt)).join("")}
+      </select></label>
+    </div>
+    <p class="hint">레벨 범위 몬스터 ${n(HUNT.monsters)}마리마다 ${HUNT.unit}개씩 주 ${HUNT.max}개까지 모을 수 있어요.</p>
+    <label class="emblem-mp"><input type="checkbox" id="emblem-top-up" ${emblem.topUp ? "checked" : ""}>
+      <span>지난주 못 채운 사냥 문장을 메이플포인트로 채움</span></label>
+    ${emblem.topUp ? `<small>${week}주차에 지난주까지 못 채운 ${n(bought)}개 구매 · ${n(mp)} MP (${HUNT.unit}개당 ${n(HUNT.price)} MP, 총 ${n(TARGET)}개까지)</small>` : ""}
+    <div aria-live="polite">
+      <div class="breakdown">
+        <div>${week}주차까지<b>${n(total)}개</b></div><div>사냥<b>${n(hunt)}개</b></div>
+        <div>주간 보스<b>${n(weekly)}개</b></div><div>최초 보스<b>${n(first)}개</b></div>
+      </div>
+      <div class="actions emblem-result">
+        <span>문장으로 닿는 단계 <b>${stage}단계</b></span>
+        <span>지금 할 수 있는 단계 <b>${possible ? possible + "단계" : "없음"}</b></span>
+      </div>
+      <p class="finish">${nextStageText(next)}</p>
+    </div>
+    <h3>매주 잡는 보스</h3>
+    ${emblemChecks("weekly", WEEKLY_BOSSES, emblem.weekly)}
+    <div class="actions emblem-import">
+      <h3>최초 1회 솔격 · ${firstIds.length} / ${FIRST_BOSSES.length}</h3>
+      <button id="import-first" data-action="import-first">보스 체크에서 가져오기</button>
+    </div>
+    <p class="hint">가져온 뒤 혼자 잡은 보스만 남겨 주세요.</p>
+    ${emblemChecks("first", FIRST_BOSSES, emblem.first, firstIds)}
+    <small>더 높은 난이도를 혼자 깨면 낮은 난이도 문장도 받고, 연습 모드도 전체 페이즈를 깨면 인정돼요.</small>
+  </div>
+  <div class="columns">
+    <div class="card">
+      <h2>도전자의 장비 · 지금 Lv.${character.level}</h2>
+      <p class="hint">보스는 미리 잡아도 되지만 장비는 1단계부터 차례로 성장해요.</p>
+      <table class="emblem-stages" aria-label="도전자의 장비 성장 조건">
+        <thead><tr><th>단계</th><th>레벨</th><th>보스</th><th>필요 문장</th><th>성장 내용</th><th>상태</th></tr></thead>
+        <tbody>${stages.map(row => `<tr class="${row === next ? "now" : ""}">
+          <td>${row.stage}단계</td><td>Lv.${row.level}</td><td>${bossLabel(row.id)}</td>
+          <td>${row.required ? n(row.required) + "개" : "—"}</td><td>${row.growth}</td>
+          <td class="${row.status === "가능" ? "gain" : "reason"}">${row.status}</td>
+        </tr>`).join("")}</tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>주차별 예상 문장</h2>
+      <p class="hint">${targetWeek ? `${targetWeek}주차에 처음으로 ${n(TARGET)}개를 모을 수 있어요.`
+        : `${WEEKLY.maxWeeks}주차까지 모아도 ${n(TARGET)}개에 닿지 않아요.`}</p>
+      ${emblem.topUp ? '<p class="hint">각 주차에 지난주까지 못 채운 사냥 문장을 산 경우예요.</p>' : ""}
+      <table class="emblem-weeks" aria-label="주차별 도전의 문장 예측">
+        <thead><tr><th>주차</th><th>누적 문장</th><th>문장으로 닿는 단계</th></tr></thead>
+        <tbody>${forecast.map(row => `<tr${row === selected ? ' class="now selected" aria-current="true"' : ""}>
+          <td>${row.week}주차</td><td>${n(row.total)}개</td><td>${row.stage}단계</td>
+        </tr>`).join("")}</tbody>
+      </table>
+    </div>
+  </div>`;
 }
