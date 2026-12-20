@@ -81,9 +81,27 @@ const pairRow = (pair, item, i) => `<li class="pair">
       <div class="actions pick" role="group" aria-label="잡을 보스 고르기">${PAIR.map(id =>
         `<button data-action="pair" data-value="${id}" aria-pressed="${id === item.id}">${bossNames[id.split(".")[0]]}</button>`).join("")}</div></li>`;
 
-export function clearUpToOptions(level) {
-  return `<option value="">여기까지 다 잡았어요</option>${BOSS_ORDER.filter(id => canEnterBoss(id, level))
-    .map(id => `<option value="${id}">${bossLabel(id)}</option>`).join("")}`;
+// 쉬운 보스부터 어려운 보스까지 그림 버튼으로 늘어놓고, 누른 보스까지 한 번에 체크한다.
+const shortDifficulty = { easy: "이지", normal: "노멀", hard: "하드", chaos: "카오스", extreme: "익스" };
+const missionById = new Map(BOSS_MISSIONS.map(row => [row.id, row]));
+export function clearUpToLadder(build, canUndo = false) {
+  // 한 보스는 가장 높게 체크한 난이도 아래가 모두 잡힌 것으로 본다.
+  const best = new Map();
+  for (const id of build.bossClears) {
+    const row = missionById.get(id);
+    if ((best.get(row.boss) ?? 0) < row.rank) best.set(row.boss, row.rank);
+  }
+  const done = id => (best.get(missionById.get(id).boss) ?? 0) >= missionById.get(id).rank;
+  const ids = BOSS_ORDER.filter(id => canEnterBoss(id, build.character.level));
+  const first = ids.findIndex(id => !done(id));
+  const edge = first === -1 ? ids.length - 1 : first - 1;
+  const now = edge < 0 ? "" : `<p class="up-to-now">지금 ${bossLabel(ids[edge])}까지 다 잡았어요.</p>`;
+  return `<div class="up-to-head"><h3>어디까지 잡았나요?</h3>${canUndo
+    ? '<button data-action="undo">되돌리기</button>' : ""}</div>
+    ${now}<p class="hint">보스를 누르면 그보다 쉬운 보스까지 모두 체크돼요.</p>
+    <div class="up-to">${ids.map((id, i) => `<button data-action="up-to" data-value="${id}"${i === edge ? ' class="edge"' : ""}
+      aria-pressed="${done(id)}" aria-label="${bossLabel(id)}까지 다 잡았어요" title="${bossLabel(id)}">${icon(id)}<small>${
+      shortDifficulty[missionById.get(id).difficulty]}</small></button>`).join("")}</div>`;
 }
 
 export function bossList(build, { score }) {
