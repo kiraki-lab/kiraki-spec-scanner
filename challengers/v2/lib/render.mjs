@@ -41,13 +41,20 @@ export function tableRows(rows) {
   </tr>`).join("");
 }
 
+export function applyQuestion({ character, picks }, removing, current = null) {
+  const note = removing ? "입장할 수 없는 힐데 체크를 풀고 " : "";
+  const bosses = `보스 ${picks.length}종을 더 체크할까요?`;
+  if (current && current.level === character.level && current.exp === character.exp) return note + bosses;
+  return `${note}${levelText(character)}에 ${picks.length ? "맞추고 " + bosses : "맞출까요?"}`;
+}
+
 export function routeView(build, { goal }, { row, route, picks, character }) {
   const count = new Set(route.current.boss.completedIds.map(id => id.split(".")[0])).size;
   const done = row.clearedBossPoints ? `<div class="done">✓ 이미 잡은 보스 ${count}종 <b>${n(row.clearedBossPoints)}점</b></div>` : "";
   const total = `총점 ${n(route.projected.total)}점`;
   const line = !row.feasible ? row.reason
     : picks.length ? `여기까지 ${picks.length}종 더 잡으면 ${goal.name} · ${total}`
-    : `${goal.name} 달성 · ${total}`;
+    : `${goal.name} ${row.now ? "달성" : "달성 예상"} · ${total}`;
   const canApply = row.feasible && (picks.length || !row.now);
   return `<h2>${levelText(character)} ${goal.name} · 잡을 보스 순서</h2>
     <div class="actions order">
@@ -121,14 +128,14 @@ export function coinView(build, { coins }) {
     <h3>주간 성장 미션 · 주마다 ${n(WEEKLY.coins)}개</h3>
     <p class="hint">${WEEKLY_GROWTH.choices.map(row => row.name + " " + n(row.count) + row.unit).join(", ")} 중 하나를 마치면 돼요.</p>
     <div class="actions">
-      ${weeklySelect("weeklyDone", `직접 한 주 (총 ${WEEKLY.maxWeeks}주)`, weeklyDone, WEEKLY.maxWeeks - passUsed)}
+      ${weeklySelect("weeklyDone", `직접 완료한 주 (총 ${WEEKLY.maxWeeks}주)`, weeklyDone, WEEKLY.maxWeeks - passUsed)}
       ${weeklySelect("passUsed", "패스 사용 수", passUsed, Math.min(WEEKLY.maxPasses, WEEKLY.maxWeeks - weeklyDone))}
     </div></div>
     <div class="card"><h2>시즌 미션 · ${build.seasonDone.length} / ${SEASON_MISSIONS.length}</h2>
     <div class="missions">${categories.map(category => `<div><h3>${category}</h3>
       ${SEASON_MISSIONS.filter(row => row.category === category).map(({ id, mission, coins }) =>
         `<label><input type="checkbox" data-mission="${id}" ${build.seasonDone.includes(id) ? "checked" : ""}>
-        <span>${mission}</span><b>+${n(coins)}</b></label>`).join("")}</div>`).join("")}</div></div>`;
+        <span>${mission.replaceAll("· ", "<br>· ")}</span><b>+${n(coins)}</b></label>`).join("")}</div>`).join("")}</div></div>`;
 }
 
 function emblemChecks(key, rows, checked, completed = checked) {
@@ -144,8 +151,8 @@ function emblemChecks(key, rows, checked, completed = checked) {
     const open = ids.filter(id => !(completed.includes(id) && !checked.includes(id)));
     if (open.length < 2) return "";
     const all = open.every(id => checked.includes(id));
-    return `<button class="row-all" data-action="emblem-row" data-key="${key}" data-value="${open.join(",")}"
-      aria-label="+${amount} 줄 ${all ? "모두 해제" : "전부 체크"}">${all ? "모두 해제" : "전부 체크"}</button>`;
+    return `<button class="row-all" id="emblem-${key}-all-${amount}" data-action="emblem-row" data-key="${key}" data-value="${open.join(",")}"
+      aria-label="${key === "weekly" ? "매주" : "최초"} +${amount} 줄 ${all ? "모두 해제" : "전부 체크"}">${all ? "모두 해제" : "전부 체크"}</button>`;
   };
   return [...new Set(rows.map(row => row.amount))].map(amount => {
     const group = rows.filter(row => row.amount === amount);

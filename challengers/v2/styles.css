@@ -344,6 +344,13 @@ footer, #undo, #shared { font-size: 13px; }
   border-radius: 12px;
   pointer-events: none;
 }
+#notice input {
+  display: block;
+  width: min(420px, 75vw);
+  margin-top: 6px;
+  color: var(--ink);
+  pointer-events: auto;
+}
 @media (max-width: 1000px) {
   .ladder { grid-template-columns: repeat(3, 1fr); }
   .inputs { grid-template-columns: 1fr 1fr; }

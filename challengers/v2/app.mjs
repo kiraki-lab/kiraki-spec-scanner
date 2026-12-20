@@ -4,8 +4,8 @@ import {
   active, addProfile, decodeBuild, encodeBuild, loadStore, newStore, removeActive,
   saveStore, toggle, toggleBoss, validateStore, validName,
 } from "./lib/state.mjs";
-import { applyPlan, burden, levelText, plan, seasonInfo, summary } from "./lib/view-model.mjs";
-import { bossList, clearUpToOptions, coinView, emblemView, goalOptions, quickGoals, results, rewards, routeView, tableRows } from "./lib/render.mjs";
+import { applyPlan, burden, plan, seasonInfo, summary } from "./lib/view-model.mjs";
+import { applyQuestion, bossList, clearUpToOptions, coinView, emblemView, goalOptions, quickGoals, results, rewards, routeView, tableRows } from "./lib/render.mjs";
 import { currentWeek, importFirstBosses } from "./lib/emblem.mjs";
 import { badge, icon } from "./lib/icons.mjs";
 import { clearUpTo } from "./lib/boss-order.mjs";
@@ -21,7 +21,7 @@ let recKey = null;
 let undo = null;
 let dirty = false;
 let protectOriginal = false;
-let pendingSave, messageTimer;
+let pendingSave, messageTimer, pendingRender = null;
 const build = () => shared ?? active(store).build;
 
 function warn(message) {
@@ -30,9 +30,16 @@ function warn(message) {
 }
 
 function notify(message, ms = 3500) {
+  const box = byId("notice");
   clearTimeout(messageTimer);
-  byId("notice").textContent = message;
-  messageTimer = setTimeout(() => { byId("notice").textContent = ""; }, ms);
+  if (box.contains(document.activeElement)) document.querySelector('[data-action="copy"]').focus({ preventScroll: true });
+  box.textContent = message;
+  const clear = () => {
+    // 링크 칸을 쓰는 동안에는 알림을 지우지 않는다.
+    if (box.contains(document.activeElement)) messageTimer = setTimeout(clear, 1000);
+    else box.textContent = "";
+  };
+  messageTimer = setTimeout(clear, ms);
 }
 
 function flush() {
@@ -108,6 +115,12 @@ function renderTable(data, info, center) {
 
 function render(center = false) {
   const data = build();
+  if (pendingRender !== null) {
+    cancelAnimationFrame(pendingRender);
+    pendingRender = null;
+    center ||= data.position === null;
+  }
+  const focused = document.activeElement;
   const info = summary(data);
   byId("shared").hidden = !shared;
   byId("manage").hidden = !!shared;
@@ -119,7 +132,8 @@ function render(center = false) {
   byId("goal").value = data.goal;
   byId("goal-icon").innerHTML = badge(data.goal);
   byId("lower").checked = data.lowerDifficulty === "include";
-  byId("requirement").textContent = info.goal.requirement ? info.goal.requirement + " 솔격 필요" : "";
+  byId("requirement").textContent = info.goal.requirement
+    ? info.goal.requirement + (info.score.hildeMet ? " 솔격 완료" : " 솔격 필요") : "";
   byId("count").textContent = info.count + "종 체크됨";
   byId("summary").innerHTML = results(info);
   byId("undo").hidden = !undo;
@@ -137,21 +151,45 @@ function render(center = false) {
   if (tab === "emblem") renderEmblem(new Date());
   if (tab === "coins") byId("coins").innerHTML = coinView(data, info);
   if (tab === "recommend") renderRecommend(new Date(), info);
+  if (focused instanceof HTMLSelectElement && !focused.isConnected) {
+    byId(focused.id)?.focus({ preventScroll: true });
+  }
 }
 
-function change(next, center = false, previous = null) {
+function setBuild(next, previous = null) {
   undo = previous;
   if (shared) shared = next;
   else {
     active(store).build = next;
     scheduleSave();
   }
+}
+
+function change(next, center = false, previous = null) {
+  setBuild(next, previous);
   render(center);
 }
 
 function changeEmblem(key, value) {
   const data = build();
   change({ ...data, emblem: { ...data.emblem, [key]: value } });
+}
+
+// 입력칸의 change는 다음 버튼의 mousedown과 click 사이에 온다.
+// 누른 요소나 열린 목록은 클릭이 처리되거나 취소될 때까지 유지한다.
+function renderAfterEdit() {
+  // 직접 부를 때 앞서 걸어 둔 예약이 남지 않게 먼저 지운다.
+  if (pendingRender !== null) cancelAnimationFrame(pendingRender);
+  pendingRender = null;
+  let busy = false;
+  try { busy = !!document.querySelector(".panel :is([data-action], label, input, select):is(:active, :open)"); }
+  catch { busy = false; }
+  if (busy) {
+    pendingRender = requestAnimationFrame(renderAfterEdit);
+  } else {
+    pendingRender = null;
+    render(true);
+  }
 }
 
 function setCharacter(level, exp) {
@@ -167,7 +205,8 @@ function setCharacter(level, exp) {
     byId("level").value = data.character.level;
     return;
   }
-  change({ ...data, character: { level, exp }, bossClears, position: null }, true);
+  setBuild({ ...data, character: { level, exp }, bossClears, position: null });
+  renderAfterEdit();
 }
 
 function resetView(save = false) {
@@ -313,16 +352,23 @@ document.addEventListener("click", async event => {
       const all = ids.every(id => now.includes(id));
       return changeEmblem(key, all ? now.filter(id => !ids.includes(id)) : [...now, ...ids.filter(id => !now.includes(id))]);
     }
-    case "boss": change(toggleBoss(data, value)); break;
+    case "boss":
+      // 레벨을 내리는 동안 누른 힐데는 새 레벨로 입장할 수 있어야 한다.
+      if (canEnterBoss(value, data.character.level)) change(toggleBoss(data, value));
+      break;
     case "clear":
       if (confirm("잡은 보스 체크를 모두 지울까요?")) change({ ...data, bossClears: [] });
       break;
     case "apply": {
+      // 방금 입력한 레벨로 계산한 목록을 보여 주기 전에 적용하지 않는다.
+      if (pendingRender !== null) {
+        render(true);
+        return notify("레벨과 경험치에 맞춰 바뀐 빌드를 확인해 주세요.");
+      }
       const route = plan(data);
       const next = applyPlan(data, route);
       const removing = data.bossClears.some(id => !next.bossClears.includes(id));
-      const note = removing ? "입장 레벨이 모자란 힐데 체크도 풀려요. " : "";
-      if (route.row.feasible && confirm(`${note}${levelText(next.character)}로 맞추고 보스 ${route.picks.length}종을 더 체크할까요?`)) {
+      if (route.row.feasible && confirm(applyQuestion(route, removing, data.character))) {
         change(next, true, data);
         byId("undo").scrollIntoView({ block: "nearest" });
       }
@@ -337,7 +383,20 @@ document.addEventListener("click", async event => {
         notify("빌드 링크를 복사했어요.");
       } catch {
         try { if (prompt("이 링크를 복사해 주세요.", link.href) === null) throw new Error("blocked"); }
-        catch { notify("복사가 막혀 있어요. 이 링크를 직접 복사해 주세요: " + link.href, 20000); }
+        catch {
+          notify("아래 링크를 직접 복사해 주세요.", 20000);
+          const input = document.createElement("input");
+          input.readOnly = true;
+          input.value = link.href;
+          input.setAttribute("aria-label", "내 빌드 링크");
+          // 이미 선택된 주소를 클릭하면 기본 동작이 끝난 뒤 선택이 풀린다.
+          input.addEventListener("click", () => requestAnimationFrame(() => {
+            if (document.activeElement === input) input.select();
+          }));
+          byId("notice").append(input);
+          input.focus({ preventScroll: true });
+          input.select();
+        }
       }
       break;
     }
