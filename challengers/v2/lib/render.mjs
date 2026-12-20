@@ -3,7 +3,7 @@ import { canEnterBoss } from "./challengers-score.mjs";
 import { bossLabel, bossNames, buffLabels, difficulties, tiers } from "./build-extra.mjs";
 import { emblemResult, FIRST_BOSSES, HUNT, TARGET, WEEKLY_BOSSES } from "./emblem.mjs";
 import { badge, icon } from "./icons.mjs";
-import { ladder, levelText, number as n } from "./view-model.mjs";
+import { ladder, levelText, number as n, PAIR } from "./view-model.mjs";
 import { BOSS_GROUP_ORDER, BOSS_ORDER, bossRank } from "./boss-order.mjs";
 
 const bossCell = id => `<span class="boss-name">${icon(id)}${bossLabel(id)}</span>`;
@@ -48,7 +48,7 @@ export function applyQuestion({ character, picks }, removing, current = null) {
   return `${note}${levelText(character)}에 ${picks.length ? "맞추고 " + bosses : "맞출까요?"}`;
 }
 
-export function routeView(build, { goal }, { row, route, picks, character }) {
+export function routeView(build, { goal }, { row, route, picks, character, pair }) {
   const count = new Set(route.current.boss.completedIds.map(id => id.split(".")[0])).size;
   const done = row.clearedBossPoints ? `<div class="done">✓ 이미 잡은 보스 ${count}종 <b>${n(row.clearedBossPoints)}점</b></div>` : "";
   const total = `총점 ${n(route.projected.total)}점`;
@@ -64,7 +64,7 @@ export function routeView(build, { goal }, { row, route, picks, character }) {
     <label for="cap">잡을 수 있는 가장 어려운 보스</label>
     <select id="cap"><option value="">제한 없음</option>${options(caps, build.difficultyCap)}</select>
     ${done}
-    <ol>${picks.map((item, i) => `<li>
+    <ol>${picks.map((item, i) => pair?.chosen === item.id ? pairRow(pair, item, i) : `<li>
       <span class="step">${i + 1}</span>${bossCell(item.id)}
       <b>+${n(item.points)}</b><button data-action="skip" data-value="${item.id}"
         aria-label="${bossLabel(item.id)} 못 잡아요">못 잡아요</button></li>`).join("")}</ol>
@@ -73,6 +73,13 @@ export function routeView(build, { goal }, { row, route, picks, character }) {
     ${build.bossSkips.length ? `<h3>제외한 보스</h3><div class="actions small">${build.bossSkips.map(id =>
       `<button data-action="skip" data-value="${id}">${icon(id)}${bossLabel(id)} · 되돌리기</button>`).join("")}</div>` : ""}`;
 }
+
+const pairRow = (pair, item, i) => `<li class="pair">
+      <span class="step">${i + 1}</span><span class="boss-name">${icon(item.id)}하드 스우·데미안 중 하나</span>
+      <b>+${n(item.points)}</b><button data-action="skip" data-value="${item.id}"
+        aria-label="${bossLabel(item.id)} 못 잡아요">못 잡아요</button>
+      <div class="actions pick" role="group" aria-label="잡을 보스 고르기">${PAIR.map(id =>
+        `<button data-action="pair" data-value="${id}" aria-pressed="${id === item.id}">${bossNames[id.split(".")[0]]}</button>`).join("")}</div></li>`;
 
 export function clearUpToOptions(level) {
   return `<option value="">여기까지 다 잡았어요</option>${BOSS_ORDER.filter(id => canEnterBoss(id, level))

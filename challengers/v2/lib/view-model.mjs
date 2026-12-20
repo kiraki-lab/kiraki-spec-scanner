@@ -65,12 +65,42 @@ function blocked(row) {
   }
 }
 
-export function plan(build, rows = burden(build)) {
+// pick 은 화면에서만 기억하는 스데미 선택이다. 저장 상태(bossSkips)는 건드리지 않는다.
+export function plan(build, rows = burden(build), pick = null) {
   const row = rows.find(item => item.selected);
   const character = { level: row.level, exp: String(row.exp) };
   const route = bossRoute({ ...build, character });
   const picks = route.rows.filter(item => !item.done && !item.locked);
-  return { row, character, route, picks };
+  const swap = pairSwap(build, route, picks, character);
+  if (!swap) return { row, character, route, picks, pair: null };
+  if (pick === swap.other) {
+    // 표의 같은 줄도 고른 보스로 맞춘다. 두 보스는 점수가 같아 다른 칸은 그대로다.
+    const swapId = id => id === swap.chosen ? swap.other : id;
+    const swapped = { ...row, recommendedBossIds: row.recommendedBossIds.map(swapId), hardestBossId: swapId(row.hardestBossId) };
+    return { row: swapped, character, route: swap.route, picks: swap.picks, pair: { chosen: swap.other, other: swap.chosen } };
+  }
+  return { row, character, route, picks, pair: { chosen: swap.chosen, other: swap.other } };
+}
+
+// 하드 스우와 하드 데미안은 점수가 같아 둘 중 하나를 골라 잡아도 된다.
+export const PAIR = Object.freeze(["lotus.hard", "damien.hard"]);
+
+// 추천에 둘 중 하나만 있고, 다른 쪽으로 바꿔도 총점·코인·결과가 그대로일 때만 바꿀 수 있다.
+function pairSwap(build, route, picks, character) {
+  const inRoute = picks.filter(item => PAIR.includes(item.id));
+  if (inRoute.length !== 1) return null;
+  const chosen = inRoute[0].id;
+  const other = PAIR.find(id => id !== chosen);
+  // 이미 잡았거나, 사용자가 못 잡는다고 뺀 보스는 고르게 하지 않는다.
+  if (route.current.boss.completedIds.includes(other) || build.bossSkips.includes(other) ||
+      !canEnterBoss(other, character.level)) return null;
+  const alt = bossRoute({ ...build, character, bossSkips: [...build.bossSkips, chosen] });
+  const altPicks = alt.rows.filter(item => !item.done && !item.locked);
+  const ids = list => list.map(item => item.id).toSorted().join();
+  const same = alt.status === route.status && alt.projected.total === route.projected.total &&
+    alt.projected.boss.coins === route.projected.boss.coins && alt.projected.hildeMet === route.projected.hildeMet &&
+    ids(altPicks) === ids(picks.map(item => ({ id: item.id === chosen ? other : item.id })));
+  return same ? { chosen, other, route: alt, picks: altPicks } : null;
 }
 
 export function applyPlan(build, { character, picks }) {
