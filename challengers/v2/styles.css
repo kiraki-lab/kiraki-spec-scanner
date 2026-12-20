@@ -204,7 +204,18 @@ nav .badge, nav .icon { --size: 18px; margin: 0; }
 .finish { border-top: 2px dashed currentColor; padding: 10px 0; font-weight: 800; font-size: 13px; }
 .finish.reason { color: var(--warn); }
 #search { flex: 1; max-width: 300px; margin-left: auto; }
-#clear-up-to { width: auto; flex: 0 1 220px; }
+#up-to { margin: 10px 0 14px; padding: 12px; background: var(--soft); border-radius: 12px; }
+.up-to-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.up-to-head h3 { margin: 0; font-size: 15px; }
+.up-to-head button { font-size: 12px; padding: 5px 10px; }
+#up-to .hint { margin: 4px 0 8px; }
+.up-to { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 5px; }
+.up-to button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 5px 0 4px; border-radius: 10px; background: white; }
+.up-to .icon { --size: 28px; margin: 0; border-radius: 8px; }
+.up-to small { margin: 0; font-size: 10px; color: var(--muted); }
+.up-to [aria-pressed=true] { background: var(--mint); border-color: var(--ok); }
+.up-to [aria-pressed=true] small { color: var(--ok); }
+.up-to .edge { outline: 2px solid var(--primary); outline-offset: 1px; }
 #boss-list, .missions { grid-template-columns: 1fr 1fr; gap: 10px 24px; }
 .boss-group { border-top: 1px solid var(--line); padding-top: 10px; }
 .boss-group button { font-size: 13px; padding: 6px 10px; min-width: 64px; }

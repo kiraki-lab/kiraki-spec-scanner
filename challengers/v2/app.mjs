@@ -5,7 +5,7 @@ import {
   saveStore, toggle, toggleBoss, validateStore, validName,
 } from "./lib/state.mjs";
 import { applyPlan, burden, plan, seasonInfo, summary } from "./lib/view-model.mjs";
-import { applyQuestion, bossList, clearUpToOptions, coinView, emblemView, goalOptions, quickGoals, results, rewards, routeView, tableRows } from "./lib/render.mjs";
+import { applyQuestion, bossList, clearUpToLadder, coinView, emblemView, goalOptions, quickGoals, results, rewards, routeView, tableRows } from "./lib/render.mjs";
 import { currentWeek, importFirstBosses } from "./lib/emblem.mjs";
 import { badge, icon } from "./lib/icons.mjs";
 import { clearUpTo } from "./lib/boss-order.mjs";
@@ -19,6 +19,8 @@ let shared = null;
 let tab = "build";
 let recKey = null;
 let undo = null;
+// 되돌리기가 어느 동작에서 왔는지. 빌드 적용은 위쪽 알림줄, 보스 한 번에 체크는 그 칸에 보인다.
+let undoKind = null;
 let dirty = false;
 let protectOriginal = false;
 let pendingSave, messageTimer, pendingRender = null;
@@ -140,7 +142,7 @@ function render(center = false) {
     ? info.goal.requirement + (info.score.hildeMet ? " 솔격 완료" : " 솔격 필요") : "";
   byId("count").textContent = info.count + "종 체크됨";
   byId("summary").innerHTML = results(info);
-  byId("undo").hidden = !undo;
+  byId("undo").hidden = !undo || undoKind !== "apply";
   for (const panel of document.querySelectorAll(".panel")) panel.hidden = panel.id !== tab;
   for (const button of document.querySelectorAll("nav button")) {
     button.setAttribute("aria-pressed", String(button.dataset.value === tab));
@@ -148,7 +150,7 @@ function render(center = false) {
   if (tab === "build") renderTable(data, info, center);
   if (tab === "boss") {
     byId("boss-list").innerHTML = bossList(data, info);
-    byId("clear-up-to").innerHTML = clearUpToOptions(data.character.level);
+    byId("up-to").innerHTML = clearUpToLadder(data, !!undo && undoKind === "up-to");
     filterBosses();
   }
   if (tab === "tiers") byId("tiers").innerHTML = rewards(info);
@@ -160,8 +162,9 @@ function render(center = false) {
   }
 }
 
-function setBuild(next, previous = null) {
+function setBuild(next, previous = null, kind = "apply") {
   undo = previous;
+  undoKind = previous ? kind : null;
   if (shared) shared = next;
   else {
     active(store).build = next;
@@ -169,8 +172,8 @@ function setBuild(next, previous = null) {
   }
 }
 
-function change(next, center = false, previous = null) {
-  setBuild(next, previous);
+function change(next, center = false, previous = null, kind = "apply") {
+  setBuild(next, previous, kind);
   render(center);
 }
 
@@ -303,12 +306,6 @@ document.addEventListener("change", event => {
     case "goal": return change({ ...data, goal: el.value });
     case "lower": return change({ ...data, lowerDifficulty: el.checked ? "include" : "highestOnly" });
     case "cap": return change({ ...data, difficultyCap: el.value || null });
-    case "clear-up-to": {
-      if (!el.value) return;
-      const { build: next, added } = clearUpTo(data, el.value);
-      change(next);
-      return notify(added.length ? `보스 ${added.length}종을 더 체크했어요.` : "이미 모두 체크돼 있어요.");
-    }
     case "weeklyDone": case "passUsed":
       return change({ ...data, weeks: { ...data.weeks, [el.id]: Number(el.value) } });
     case "file": return importBackup(el.files[0]);
@@ -381,6 +378,12 @@ document.addEventListener("click", async event => {
       break;
     }
     case "undo": if (undo) change(undo, true); break;
+    case "up-to": {
+      const { build: next, added } = clearUpTo(data, value);
+      if (!added.length) return notify("이미 모두 체크돼 있어요.");
+      change(next, false, data, "up-to");
+      return notify(`보스 ${added.length}종을 더 체크했어요.`);
+    }
     case "copy": {
       const link = new URL(location.href);
       link.hash = encodeBuild(data);
