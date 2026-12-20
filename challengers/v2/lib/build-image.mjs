@@ -9,7 +9,7 @@ export function drawCard(canvas, build, info, plan) {
   const sub = "#625f79";
   const purple = "#6444cc";
   const { score, current, coins, goal } = info;
-  const { row, picks, character } = plan;
+  const { row, picks, character, pair } = plan;
 
   function box(y, height, fill) {
     ctx.fillStyle = fill;
@@ -41,7 +41,7 @@ export function drawCard(canvas, build, info, plan) {
   first.forEach((item, index) => {
     const y = 630 + 68 * index;
     text(String(index + 1).padStart(2, "0"), 102, y, 28, purple);
-    text(bossLabel(item.id), 182, y, 33, ink, false, 565);
+    text(pair?.chosen === item.id ? "하드 스우·데미안 중 하나" : bossLabel(item.id), 182, y, 33, ink, false, 565);
     text("+" + n(item.points) + "점", 974, y, 31, sub, true);
   });
   if (!first.length) text(row.feasible ? "더 잡을 보스가 없어요." : row.reason, 100, 635, 34, sub);

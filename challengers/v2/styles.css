@@ -463,3 +463,7 @@ footer, #undo, #shared { font-size: 13px; }
 @media (max-width: 400px) {
   #goal { font-size: 12px; letter-spacing: -.035em; }
 }
+#route li.pair { grid-template-columns: 23px 1fr auto auto; }
+#route li.pair .pick { grid-column: 2 / -1; gap: 6px; }
+#route li.pair .pick button { color: var(--ink); border: 1px solid var(--line); padding: 5px 12px; }
+#route li.pair .pick [aria-pressed=true] { background: var(--primary); color: white; border-color: var(--primary); }

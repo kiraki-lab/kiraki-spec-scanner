@@ -22,6 +22,8 @@ let undo = null;
 let dirty = false;
 let protectOriginal = false;
 let pendingSave, messageTimer, pendingRender = null;
+// 하드 스우·데미안 중 고른 쪽. 저장하지 않고 화면에서만 기억한다.
+let pairPick = null;
 const build = () => shared ?? active(store).build;
 
 function warn(message) {
@@ -107,8 +109,10 @@ function renderTable(data, info, center) {
   const scrollTop = box.scrollTop;
   const rows = burden(data);
   byId("quick").innerHTML = quickGoals(data.goal);
-  byId("burden").innerHTML = tableRows(rows);
-  byId("route").innerHTML = routeView(data, info, plan(data, rows));
+  const route = plan(data, rows, pairPick);
+  // 스데미 중 고른 보스가 표의 선택한 줄에도 보이게 한다.
+  byId("burden").innerHTML = tableRows(rows.map(row => row.selected ? route.row : row));
+  byId("route").innerHTML = routeView(data, info, route);
   const selected = box.querySelector(".selected");
   box.scrollTop = center ? selected.offsetTop - box.querySelector("thead").offsetHeight : scrollTop;
 }
@@ -213,6 +217,7 @@ function resetView(save = false) {
   tab = "build";
   recKey = null;
   undo = null;
+  pairPick = null;
   byId("search").value = "";
   if (save) scheduleSave();
   render(true);
@@ -344,6 +349,7 @@ document.addEventListener("click", async event => {
       break;
     case "order": change({ ...data, order: value }); break;
     case "skip": change({ ...data, bossSkips: toggle(data.bossSkips, value) }); break;
+    case "pair": pairPick = value; render(); break;
     case "import-first": return changeEmblem("first", importFirstBosses(data.bossClears));
     case "emblem-row": {
       const key = button.dataset.key;
@@ -365,7 +371,7 @@ document.addEventListener("click", async event => {
         render(true);
         return notify("레벨과 경험치에 맞춰 바뀐 빌드를 확인해 주세요.");
       }
-      const route = plan(data);
+      const route = plan(data, undefined, pairPick);
       const next = applyPlan(data, route);
       const removing = data.bossClears.some(id => !next.bossClears.includes(id));
       if (route.row.feasible && confirm(applyQuestion(route, removing, data.character))) {
@@ -402,7 +408,7 @@ document.addEventListener("click", async event => {
     }
     case "image": {
       const canvas = document.createElement("canvas");
-      drawCard(canvas, data, summary(data), plan(data));
+      drawCard(canvas, data, summary(data), plan(data, undefined, pairPick));
       canvas.toBlob(blob => blob ? download(blob, "챌린저스-빌드.png") : notify("이미지를 저장할 수 없어요."), "image/png");
       break;
     }

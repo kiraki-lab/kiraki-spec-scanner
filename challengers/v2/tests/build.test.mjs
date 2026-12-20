@@ -170,5 +170,7 @@ test("요약 카드의 크기와 앞 여덟 보스 텍스트를 검사한다", (
   drawCard(canvas, build, summary(build), route);
   assert.deepEqual([canvas.width, canvas.height], [1080, 1350]);
   assert.ok(route.picks.length > 8);
-  route.picks.forEach((row, i) => assert.equal(texts.includes(bossLabel(row.id)), i < 8));
+  // 스데미 중 하나만 필요하면 둘 중 하나라고 적는다.
+  const label = id => route.pair?.chosen === id ? "하드 스우·데미안 중 하나" : bossLabel(id);
+  route.picks.forEach((row, i) => assert.equal(texts.includes(label(row.id)), i < 8));
 });
