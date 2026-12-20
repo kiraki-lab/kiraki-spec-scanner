@@ -91,9 +91,10 @@
     <div class="actions">
       <h2>보스 체크</h2>
       <input id="search" type="search" placeholder="보스 이름 검색" aria-label="보스 이름 검색">
+      <select id="clear-up-to" aria-label="이 보스까지 쉬운 보스를 모두 체크"></select>
       <button data-action="clear">전체 지우기</button>
     </div>
-    <p class="hint">혼자 잡은 난이도를 누르면 더 낮은 난이도도 자동으로 체크돼요.</p>
+    <p class="hint">혼자 잡은 난이도를 누르면 낮은 난이도도 체크되고, 「여기까지 다 잡았어요」에서 보스를 고르면 그보다 쉬운 보스까지 모두 체크돼요.</p>
     <div id="boss-list"></div>
     <p id="empty" hidden>찾는 보스가 없어요.</p>
   </section>

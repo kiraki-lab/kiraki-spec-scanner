@@ -4,12 +4,13 @@ import { bossLabel, bossNames, buffLabels, difficulties, tiers } from "./build-e
 import { emblemResult, FIRST_BOSSES, HUNT, TARGET, WEEKLY_BOSSES } from "./emblem.mjs";
 import { badge, icon } from "./icons.mjs";
 import { ladder, levelText, number as n } from "./view-model.mjs";
+import { BOSS_GROUP_ORDER, BOSS_ORDER, bossRank } from "./boss-order.mjs";
 
 const bossCell = id => `<span class="boss-name">${icon(id)}${bossLabel(id)}</span>`;
 const options = (rows, id) => rows.map(row =>
   `<option value="${row.id}" ${id === row.id ? "selected" : ""}>${row.name} · ${n(row.points)}점</option>`).join("");
 export const goalOptions = options(tiers.slice(1));
-const caps = BOSS_MISSIONS.toSorted((a, b) => a.points - b.points)
+const caps = BOSS_MISSIONS.toSorted((a, b) => bossRank(a.id) - bossRank(b.id))
   .map(row => ({ ...row, name: bossLabel(row.id) }));
 
 export function results({ score, coins, current, goal, progress }) {
@@ -66,9 +67,15 @@ export function routeView(build, { goal }, { row, route, picks, character }) {
       `<button data-action="skip" data-value="${id}">${icon(id)}${bossLabel(id)} · 되돌리기</button>`).join("")}</div>` : ""}`;
 }
 
+export function clearUpToOptions(level) {
+  return `<option value="">여기까지 다 잡았어요</option>${BOSS_ORDER.filter(id => canEnterBoss(id, level))
+    .map(id => `<option value="${id}">${bossLabel(id)}</option>`).join("")}`;
+}
+
 export function bossList(build, { score }) {
   const completed = score.boss.completedIds;
-  return Object.entries(bossNames).map(([boss, name]) => {
+  return BOSS_GROUP_ORDER.map(boss => {
+    const name = bossNames[boss];
     const missions = BOSS_MISSIONS.filter(row => row.boss === boss);
     const highest = missions.findLast(row => completed.includes(row.id));
     return `<div class="boss-group" data-name="${name}${boss === "slime" ? "가엔슬" : ""}">

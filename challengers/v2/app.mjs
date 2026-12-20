@@ -5,9 +5,10 @@ import {
   saveStore, toggle, toggleBoss, validateStore, validName,
 } from "./lib/state.mjs";
 import { applyPlan, burden, levelText, plan, seasonInfo, summary } from "./lib/view-model.mjs";
-import { bossList, coinView, emblemView, goalOptions, quickGoals, results, rewards, routeView, tableRows } from "./lib/render.mjs";
+import { bossList, clearUpToOptions, coinView, emblemView, goalOptions, quickGoals, results, rewards, routeView, tableRows } from "./lib/render.mjs";
 import { currentWeek, importFirstBosses } from "./lib/emblem.mjs";
 import { badge, icon } from "./lib/icons.mjs";
+import { clearUpTo } from "./lib/boss-order.mjs";
 import { drawCard } from "./lib/build-image.mjs";
 import { matchGoal, selection } from "./lib/recommend.mjs";
 import { recommendView } from "./lib/recommend-view.mjs";
@@ -129,6 +130,7 @@ function render(center = false) {
   if (tab === "build") renderTable(data, info, center);
   if (tab === "boss") {
     byId("boss-list").innerHTML = bossList(data, info);
+    byId("clear-up-to").innerHTML = clearUpToOptions(data.character.level);
     filterBosses();
   }
   if (tab === "tiers") byId("tiers").innerHTML = rewards(info);
@@ -257,6 +259,12 @@ document.addEventListener("change", event => {
     case "goal": return change({ ...data, goal: el.value });
     case "lower": return change({ ...data, lowerDifficulty: el.checked ? "include" : "highestOnly" });
     case "cap": return change({ ...data, difficultyCap: el.value || null });
+    case "clear-up-to": {
+      if (!el.value) return;
+      const { build: next, added } = clearUpTo(data, el.value);
+      change(next);
+      return notify(added.length ? `보스 ${added.length}종을 더 체크했어요.` : "이미 모두 체크돼 있어요.");
+    }
     case "weeklyDone": case "passUsed":
       return change({ ...data, weeks: { ...data.weeks, [el.id]: Number(el.value) } });
     case "file": return importBackup(el.files[0]);
