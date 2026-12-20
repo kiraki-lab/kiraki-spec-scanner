@@ -95,10 +95,10 @@ export function clearUpToLadder(build, canUndo = false) {
   const ids = BOSS_ORDER.filter(id => canEnterBoss(id, build.character.level));
   const first = ids.findIndex(id => !done(id));
   const edge = first === -1 ? ids.length - 1 : first - 1;
-  const now = edge < 0 ? "" : `지금 ${bossLabel(ids[edge])}까지 다 잡았어요. `;
+  const now = edge < 0 ? "" : `<p class="up-to-now">지금 ${bossLabel(ids[edge])}까지 다 잡았어요.</p>`;
   return `<div class="up-to-head"><h3>어디까지 잡았나요?</h3>${canUndo
     ? '<button data-action="undo">되돌리기</button>' : ""}</div>
-    <p class="hint">${now}보스를 누르면 그보다 쉬운 보스까지 모두 체크돼요.</p>
+    ${now}<p class="hint">보스를 누르면 그보다 쉬운 보스까지 모두 체크돼요.</p>
     <div class="up-to">${ids.map((id, i) => `<button data-action="up-to" data-value="${id}"${i === edge ? ' class="edge"' : ""}
       aria-pressed="${done(id)}" aria-label="${bossLabel(id)}까지 다 잡았어요" title="${bossLabel(id)}">${icon(id)}<small>${
       shortDifficulty[missionById.get(id).difficulty]}</small></button>`).join("")}</div>`;

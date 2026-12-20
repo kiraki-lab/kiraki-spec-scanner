@@ -32,6 +32,9 @@ test("고른 보스까지 체크하면 그 보스가 경계가 되고 앞쪽은 
     const i = list.findIndex(item => item.id === id);
     assert.ok(list.slice(0, i + 1).every(item => item.pressed), id);
     assert.equal(edge(html), id);
+    // 지금 상태와 누르는 법은 따로 한 문장씩 보인다.
+    assert.match(html, /<p class="up-to-now">지금 [^.<]+까지 다 잡았어요\.<\/p>/);
+    assert.match(html, /<p class="hint">보스를 누르면 [^.<]+\.<\/p>/);
   }
 });
 

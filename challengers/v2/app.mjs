@@ -379,10 +379,19 @@ document.addEventListener("click", async event => {
     }
     case "undo": if (undo) change(undo, true); break;
     case "up-to": {
+      // 방금 바꾼 레벨로 버튼을 다시 그리기 전에는 체크하지 않는다.
+      if (pendingRender !== null) {
+        render();
+        notify("바뀐 레벨에 맞춰 다시 그렸으니 한 번 더 눌러 주세요.");
+        break;
+      }
       const { build: next, added } = clearUpTo(data, value);
-      if (!added.length) return notify("이미 모두 체크돼 있어요.");
-      change(next, false, data, "up-to");
-      return notify(`보스 ${added.length}종을 더 체크했어요.`);
+      if (!added.length) notify("이미 모두 체크돼 있어요.");
+      else {
+        change(next, false, data, "up-to");
+        notify(`보스 ${added.length}종을 더 체크했어요.`);
+      }
+      break;
     }
     case "copy": {
       const link = new URL(location.href);

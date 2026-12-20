@@ -208,7 +208,8 @@ nav .badge, nav .icon { --size: 18px; margin: 0; }
 .up-to-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .up-to-head h3 { margin: 0; font-size: 15px; }
 .up-to-head button { font-size: 12px; padding: 5px 10px; }
-#up-to .hint { margin: 4px 0 8px; }
+#up-to .hint { margin: 2px 0 8px; }
+.up-to-now { margin: 4px 0 0; font-size: 13px; font-weight: 700; color: var(--ok); }
 .up-to { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 5px; }
 .up-to button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 5px 0 4px; border-radius: 10px; background: white; }
 .up-to .icon { --size: 28px; margin: 0; border-radius: 8px; }
