@@ -382,7 +382,7 @@ document.addEventListener("click", async event => {
       // 방금 바꾼 레벨로 버튼을 다시 그리기 전에는 체크하지 않는다.
       if (pendingRender !== null) {
         render();
-        notify("바뀐 레벨에 맞춰 다시 그렸으니 한 번 더 눌러 주세요.");
+        notify("레벨과 경험치에 맞춰 보스를 새로 보여 드렸어요.");
         break;
       }
       const { build: next, added } = clearUpTo(data, value);
