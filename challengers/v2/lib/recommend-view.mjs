@@ -1,6 +1,6 @@
-import { bossLabel } from "./build-extra.mjs";
+import { bossLabel, tiers } from "./build-extra.mjs";
 import { badge, icon } from "./icons.mjs";
-import { compareBuild, groups, selection } from "./recommend.mjs";
+import { compareBuild, groups, planOutcome, selection } from "./recommend.mjs";
 import { number } from "./view-model.mjs";
 
 const tagPaths = {
@@ -54,14 +54,32 @@ function targetRow(row, week, myLevel) {
   </tr>`;
 }
 
+function outcomeText({ level, total, remaining, hildeMet, reached }, group) {
+  const end = `내 기록에 빌드를 다 더하면 ${level}레벨에 ${number(total)}점`;
+  if (reached) return `<p class="rec-outcome">${end}, ${group.name} 점수가 돼요.</p>`;
+  // 점수는 되는데 힐데만 남은 빌드도 있다. 점수가 모자란다고 적지 않는다.
+  if (!remaining) return `<p class="rec-outcome short"><b>영상에서 말한 보스만 적었어요. ${group.requirement} 솔격이 더 필요해요.</b>
+    ${end}으로 ${group.name} 점수는 넘어요.</p>`;
+  const need = `${number(remaining)}점` + (hildeMet ? "" : `과 ${group.requirement} 솔격`);
+  return `<p class="rec-outcome short"><b>영상에서 말한 보스만 적었어요. 이것만으로는 티어 점수가 모자라요.</b>
+    ${end}이고, ${group.name}까지 ${need}이 더 필요해요.</p>`;
+}
+
 export function recommendView(build, key, now, info) {
   if (!groups.length) return '<p class="card">아직 추천 빌드가 없어요.</p>';
-  const { group, plan } = selection(build.goal, key);
+  const picked = selection(build.goal, key);
+  const chips = groups.map(g =>
+    `<button data-action="rec-tier" data-value="${g.id}" aria-pressed="${g.id === picked?.group.id}">${badge(g.id)}${g.name}</button>`);
+  const chipRow = `<div class="actions rec-chips" aria-label="추천 빌드 티어">${chips.join("")}</div>`;
+  if (!picked) {
+    return chipRow + `<div class="card"><h2>${tiers.find(tier => tier.id === build.goal).name} 추천 빌드는 아직 없어요</h2>
+      <p class="hint">내 길에서 더 잡을 보스를 보거나, 위에서 다른 티어를 골라 보세요.</p>
+      <button class="primary" data-action="tab" data-value="path">내 길 보기</button></div>`;
+  }
+  const { group, plan } = picked;
   const { week, level, levelWeek, delta, bossCount, remaining, rows, goal } = compareBuild(build, plan, now, info);
   const weekly = rows.length > 0;
   const myLevel = build.character.level;
-  const chips = groups.map(g =>
-    `<button data-action="rec-tier" data-value="${g.id}" aria-pressed="${g === group}">${badge(g.id)}${g.name}</button>`);
   const levelTitle = !weekly ? "목표 레벨" : levelWeek && levelWeek < week ? levelWeek + "주차 레벨" : "레벨";
   const bossStatus = bossCount ? remaining.length + "종 남았어요"
     : rows.some(r => r.bosses.length) ? "—" : "영상에 보스 목표가 없어요";
@@ -71,14 +89,15 @@ export function recommendView(build, key, now, info) {
   const targets = goal ? [...rows, goal] : rows;
   const list = (heading, plans) => plans.length
     ? `<h3>${heading}</h3>${plans.map(p => card(p, p === plan)).join("")}` : "";
-  return `<div class="actions rec-chips" aria-label="추천 빌드 티어">${chips.join("")}</div>
+  return `${chipRow}
     <div class="hero rec-summary" aria-live="polite">
       <div class="card">${levelTitle}<b class="${delta == null ? "" : delta < 0 ? "loss" : "gain"}">${levelGap(delta)}</b>
         ${weekly ? "빌드" : "목표"} ${level ?? "—"} · 나 ${myLevel}</div>
-      <div class="card rec-remaining"><span>${weekly ? week + "주차까지 보스" : "목표까지 보스"}</span>${faces}<b class="${remaining.length ? "loss" : bossCount ? "gain" : ""}">${bossStatus}</b>
+      <div class="card rec-remaining"><span>${weekly ? week + "주차까지 보스" : "빌드에 나온 보스"}</span>${faces}<b class="${remaining.length ? "loss" : bossCount ? "gain" : ""}">${bossStatus}</b>
         ${names.map(bossLabel).join(" · ")}${extra ? " 외 " + extra + "종" : ""}</div>
       <div class="card target">${badge(group.id)}목표 티어<b>${group.name}</b>${number(group.points)}점${weekly ? " · " + rows.at(-1).week + "주차" : ""}</div>
     </div>
+    ${outcomeText(planOutcome(build, plan), group)}
     <div class="columns rec-grid">
       <div class="card">
         <h2>${group.name} 빌드 ${group.builds.length}개</h2>

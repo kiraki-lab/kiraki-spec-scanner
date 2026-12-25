@@ -1,7 +1,9 @@
 import { BOSS_MISSIONS, LEVEL_MISSIONS, SEASON_MISSIONS, TIERS, WEEKLY } from "./challengers-s5-data.mjs";
 import { canEnterBoss, expUnits } from "./challengers-score.mjs";
+import { canEnter } from "./boss-entry.mjs";
 import { minLevel, maxLevel } from "./build-extra.mjs";
 import { FIRST_BOSSES, HUNT, newEmblem, WEEKLY_BOSSES } from "./emblem.mjs";
+import { validShop } from "./coin-shop.mjs";
 
 export const storageKey = "kiraki-challengers-s5:v1";
 
@@ -45,7 +47,9 @@ export function validName(name) {
 
 export function validateBuild(build) {
   if (shape(build, oldKeys)) build = { ...build, emblem: newEmblem() };
-  check(shape(build, buildKeys));
+  // 상점에서 담은 물건은 있을 때만 들어 있다.
+  const hasShop = build !== null && typeof build === "object" && Object.hasOwn(build, "shop");
+  check(shape(build, hasShop ? [...buildKeys, "shop"] : buildKeys) && (!hasShop || validShop(build.shop)));
   const { emblem } = build;
   check(shape(emblem, Object.keys(newEmblem())) &&
     (emblem.week === null || integer(emblem.week, 1, WEEKLY.maxWeeks)) &&
@@ -89,14 +93,50 @@ export function loadStore(storage) {
 }
 
 export function saveStore(storage, store) {
-  storage.setItem(storageKey, JSON.stringify(validateStore(store)));
+  const text = JSON.stringify(validateStore(store));
+  storage.setItem(storageKey, text);
+  return text;
+}
+
+// 전에는 힐데만 입장 레벨을 막아서, 못 들어가는 보스를 체크해 둔 기록이 있다.
+// 형식 검사는 그 기록을 그대로 받고, 화면에 올리기 전에 여기서 그 체크만 푼다.
+export function releaseLocked(build) {
+  const locked = build.bossClears.filter(id => !canEnter(id, build.character.level));
+  return { build: locked.length ? { ...build, bossClears: build.bossClears.filter(id => !locked.includes(id)) } : build, locked };
+}
+
+// 다른 탭이 저장한 목록을 받아들인다. 이 탭에서 보던 캐릭터를 계속 보여 주고,
+// 아직 저장하지 못한 캐릭터(unsaved 의 번호)에만 이 탭의 값을 얹는다.
+// 지운 번호는 다시 쓰이므로 번호가 같아도 이름이 다르면 다른 캐릭터로 보고 새 번호로 따로 남긴다.
+export function adoptStore(mine, latest, unsaved) {
+  const profiles = [...latest.profiles];
+  let activeProfileId = mine.activeProfileId;
+  for (const own of mine.profiles.filter(profile => unsaved.has(profile.id))) {
+    const index = profiles.findIndex(profile => profile.id === own.id);
+    if (index < 0) profiles.push(own);
+    else if (profiles[index].name === own.name) profiles[index] = own;
+    else {
+      const id = freeId([...profiles, ...mine.profiles]);
+      profiles.push({ ...own, id });
+      unsaved.delete(own.id);
+      unsaved.add(id);
+      if (own.id === mine.activeProfileId) activeProfileId = id;
+    }
+  }
+  if (!profiles.some(profile => profile.id === activeProfileId)) activeProfileId = latest.activeProfileId;
+  return { ...latest, profiles, activeProfileId };
+}
+
+function freeId(profiles) {
+  const ids = new Set(profiles.map(profile => profile.id));
+  let id = 1;
+  while (ids.has(id)) id++;
+  return id;
 }
 
 export function addProfile(store, name, build = newBuild()) {
   check(validName(name));
-  const ids = new Set(store.profiles.map(profile => profile.id));
-  let id = 1;
-  while (ids.has(id)) id++;
+  const id = freeId(store.profiles);
   store.profiles.push({ id, name, build: structuredClone(validateBuild(build)) });
   store.activeProfileId = id;
 }
@@ -123,8 +163,3 @@ export function toggle(ids, id) {
   return ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id];
 }
 
-export function toggleBoss(build, id) {
-  check(bossIds.has(id) && canEnterBoss(id, build.character.level));
-  return { ...build, bossClears: toggle(build.bossClears, id),
-    bossSkips: build.bossSkips.filter(skip => skip !== id) };
-}

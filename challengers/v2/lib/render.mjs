@@ -1,125 +1,23 @@
-import { BOSS_MISSIONS, HILDE_ENTRY, SEASON_MISSIONS, WEEKLY, WEEKLY_GROWTH } from "./challengers-s5-data.mjs";
-import { canEnterBoss } from "./challengers-score.mjs";
-import { bossLabel, bossNames, buffLabels, difficulties, tiers } from "./build-extra.mjs";
+import { BOSS_MISSIONS, SEASON_MISSIONS, WEEKLY, WEEKLY_GROWTH } from "./challengers-s5-data.mjs";
+import { bossLabel, buffLabels } from "./build-extra.mjs";
 import { emblemResult, FIRST_BOSSES, HUNT, TARGET, WEEKLY_BOSSES } from "./emblem.mjs";
 import { badge, icon } from "./icons.mjs";
-import { ladder, levelText, number as n, PAIR } from "./view-model.mjs";
-import { BOSS_GROUP_ORDER, BOSS_ORDER, bossRank } from "./boss-order.mjs";
+import { ladder, levelText, number as n } from "./view-model.mjs";
+import { bossRank } from "./boss-order.mjs";
 
 const bossCell = id => `<span class="boss-name">${icon(id)}${bossLabel(id)}</span>`;
 const options = (rows, id) => rows.map(row =>
   `<option value="${row.id}" ${id === row.id ? "selected" : ""}>${row.name} · ${n(row.points)}점</option>`).join("");
-export const goalOptions = options(tiers.slice(1));
 const caps = BOSS_MISSIONS.toSorted((a, b) => bossRank(a.id) - bossRank(b.id))
   .map(row => ({ ...row, name: bossLabel(row.id) }));
 
-export function results({ score, coins, current, goal, progress }) {
-  const label = score.status === "reached" ? "달성!" : n(score.remaining) + "점";
-  return `<div class="card"><span>지금 점수</span><b>${n(score.total)}</b>
-    <small>레벨 ${n(score.level.points)} + 보스 ${n(score.boss.points)}</small></div>
-    <div class="card">${badge(current.id)}<span>지금 티어</span><b>${current.name}</b>
-    <small>아티팩트 최대 ${current.cap}레벨</small></div>
-    <div class="card target">${badge(goal.id)}<span>${goal.name}까지</span><b>${label}</b>
-    <progress value="${progress}" max="100" aria-label="목표 점수 달성률"></progress>
-    ${score.hildeMet ? "" : `<small>${goal.requirement}를 혼자 잡아야 해요.</small>`}</div>
-    <div class="card">${badge("coin")}<span>챌린저스 코인</span><b>${n(coins.total)}</b><small>상급 코인 ${n(coins.advCoins)}개</small></div>`;
-}
-
-export function quickGoals(goal) {
-  return tiers.slice(1).map(tier =>
-    `<button data-action="goal" data-value="${tier.id}" aria-pressed="${tier.id === goal}">${badge(tier.id)}${tier.name}</button>`).join("");
-}
-
-export function tableRows(rows) {
-  return rows.map(row => `<tr data-action="position" data-value="${row.index}"
-      class="${row.now ? "now" : ""} ${row.selected ? "selected" : ""}">
-    <td><button aria-pressed="${row.selected}">${row.level}${Number(row.exp) ? `<small>${row.exp}%</small>` : ""}
-      ${row.now ? '<span class="tag">지금</span>' : ""}</button></td>
-    <td>${n(row.levelPoints)}</td><td>${n(row.requiredBossPoints)}</td>
-    ${row.feasible ? `<td>${row.bossCount}종</td><td>${row.hardestBossId ? bossCell(row.hardestBossId) : "—"}</td>`
-      : `<td class="reason" colspan="2">${row.reason}</td>`}
-  </tr>`).join("");
-}
+export const capOptions = cap => `<option value="">제한 없음</option>${options(caps, cap)}`;
 
 export function applyQuestion({ character, picks }, removing, current = null) {
-  const note = removing ? "입장할 수 없는 힐데 체크를 풀고 " : "";
+  const note = removing ? "입장할 수 없는 보스 체크를 풀고 " : "";
   const bosses = `보스 ${picks.length}종을 더 체크할까요?`;
   if (current && current.level === character.level && current.exp === character.exp) return note + bosses;
   return `${note}${levelText(character)}에 ${picks.length ? "맞추고 " + bosses : "맞출까요?"}`;
-}
-
-export function routeView(build, { goal }, { row, route, picks, character, pair }) {
-  const count = new Set(route.current.boss.completedIds.map(id => id.split(".")[0])).size;
-  const done = row.clearedBossPoints ? `<div class="done">✓ 이미 잡은 보스 ${count}종 <b>${n(row.clearedBossPoints)}점</b></div>` : "";
-  const total = `총점 ${n(route.projected.total)}점`;
-  const line = !row.feasible ? row.reason
-    : picks.length ? `여기까지 ${picks.length}종 더 잡으면 ${goal.name} · ${total}`
-    : `${goal.name} ${row.now ? "달성" : "달성 예상"} · ${total}`;
-  const canApply = row.feasible && (picks.length || !row.now);
-  return `<h2>${levelText(character)} ${goal.name} · 잡을 보스 순서</h2>
-    <div class="actions order">
-      <button data-action="order" data-value="easy" aria-pressed="${build.order === "easy"}">쉬운 보스부터</button>
-      <button data-action="order" data-value="fewest" aria-pressed="${build.order === "fewest"}">적은 횟수로</button>
-    </div>
-    <label for="cap">잡을 수 있는 가장 어려운 보스</label>
-    <select id="cap"><option value="">제한 없음</option>${options(caps, build.difficultyCap)}</select>
-    ${done}
-    <ol>${picks.map((item, i) => pair?.chosen === item.id ? pairRow(pair, item, i) : `<li>
-      <span class="step">${i + 1}</span>${bossCell(item.id)}
-      <b>+${n(item.points)}</b><button data-action="skip" data-value="${item.id}"
-        aria-label="${bossLabel(item.id)} 못 잡아요">못 잡아요</button></li>`).join("")}</ol>
-    <p class="finish ${row.feasible ? "" : "reason"}">${line}</p>
-    ${canApply ? '<button class="primary" data-action="apply">내 진행도에 체크하기</button>' : ""}
-    ${build.bossSkips.length ? `<h3>제외한 보스</h3><div class="actions small">${build.bossSkips.map(id =>
-      `<button data-action="skip" data-value="${id}">${icon(id)}${bossLabel(id)} · 되돌리기</button>`).join("")}</div>` : ""}`;
-}
-
-const pairRow = (pair, item, i) => `<li class="pair">
-      <span class="step">${i + 1}</span><span class="boss-name">${icon(item.id)}하드 스우·데미안 중 하나</span>
-      <b>+${n(item.points)}</b><button data-action="skip" data-value="${item.id}"
-        aria-label="${bossLabel(item.id)} 못 잡아요">못 잡아요</button>
-      <div class="actions pick" role="group" aria-label="잡을 보스 고르기">${PAIR.map(id =>
-        `<button data-action="pair" data-value="${id}" aria-pressed="${id === item.id}">${bossNames[id.split(".")[0]]}</button>`).join("")}</div></li>`;
-
-// 쉬운 보스부터 어려운 보스까지 그림 버튼으로 늘어놓고, 누른 보스까지 한 번에 체크한다.
-const shortDifficulty = { easy: "이지", normal: "노멀", hard: "하드", chaos: "카오스", extreme: "익스" };
-const missionById = new Map(BOSS_MISSIONS.map(row => [row.id, row]));
-export function clearUpToLadder(build, canUndo = false) {
-  // 한 보스는 가장 높게 체크한 난이도 아래가 모두 잡힌 것으로 본다.
-  const best = new Map();
-  for (const id of build.bossClears) {
-    const row = missionById.get(id);
-    if ((best.get(row.boss) ?? 0) < row.rank) best.set(row.boss, row.rank);
-  }
-  const done = id => (best.get(missionById.get(id).boss) ?? 0) >= missionById.get(id).rank;
-  const ids = BOSS_ORDER.filter(id => canEnterBoss(id, build.character.level));
-  const first = ids.findIndex(id => !done(id));
-  const edge = first === -1 ? ids.length - 1 : first - 1;
-  const now = edge < 0 ? "" : `<p class="up-to-now">지금 ${bossLabel(ids[edge])}까지 다 잡았어요.</p>`;
-  return `<div class="up-to-head"><h3>어디까지 잡았나요?</h3>${canUndo
-    ? '<button data-action="undo">되돌리기</button>' : ""}</div>
-    ${now}<p class="hint">보스를 누르면 그보다 쉬운 보스까지 모두 체크돼요.</p>
-    <div class="up-to">${ids.map((id, i) => `<button data-action="up-to" data-value="${id}"${i === edge ? ' class="edge"' : ""}
-      aria-pressed="${done(id)}" aria-label="${bossLabel(id)}까지 다 잡았어요" title="${bossLabel(id)}">${icon(id)}<small>${
-      shortDifficulty[missionById.get(id).difficulty]}</small></button>`).join("")}</div>`;
-}
-
-export function bossList(build, { score }) {
-  const completed = score.boss.completedIds;
-  return BOSS_GROUP_ORDER.map(boss => {
-    const name = bossNames[boss];
-    const missions = BOSS_MISSIONS.filter(row => row.boss === boss);
-    const highest = missions.findLast(row => completed.includes(row.id));
-    return `<div class="boss-group" data-name="${name}${boss === "slime" ? "가엔슬" : ""}">
-      <b class="boss-name">${icon(boss)}${name}</b><div class="actions">
-      ${missions.map(({ id, difficulty, points, rank }) => {
-        const auto = highest && highest.rank > rank;
-        const locked = !canEnterBoss(id, build.character.level);
-        const note = locked ? `Lv.${HILDE_ENTRY[difficulty]}부터` : auto ? "자동 완료" : n(points) + "점";
-        return `<button data-action="boss" data-value="${id}" aria-pressed="${completed.includes(id)}"
-          ${locked || auto ? "disabled" : ""}>${highest?.id === id ? "✓ " : ""}${difficulties[difficulty]}<small>${note}</small></button>`;
-      }).join("")}</div></div>`;
-  }).join("");
 }
 
 function deltaText(key, value) {
@@ -129,8 +27,7 @@ function deltaText(key, value) {
 }
 
 export function rewards(info) {
-  return `<h2>티어 사다리 · ${info.current.name}에서 달라지는 버프</h2>
-    <p class="hint">넘친 아티팩트 명예는 사라지니 상한 앞에서는 티어부터 올리세요.</p>
+  return `<p class="hint">${info.current.name}에서 달라지는 버프예요. 넘친 아티팩트 명예는 사라지니 상한 앞에서는 티어부터 올리세요.</p>
     <div class="ladder">${ladder(info).map(tier => `<article class="${tier.now ? "current" : ""} ${tier.target ? "target" : ""}">
       <h3>${badge(tier.id)}${tier.name}</h3><small>${n(tier.points)}점 ${tier.now ? "· 지금" : ""} ${tier.target ? "· 목표" : ""}</small>
       ${tier.requirement ? `<small>${tier.requirement} 솔격</small>` : ""}
@@ -147,7 +44,7 @@ export function coinView(build, { coins }) {
   const { weeklyDone, passUsed } = build.weeks;
   const categories = [...new Set(SEASON_MISSIONS.map(row => row.category))];
   return `<div class="card">
-    <h2>${badge("coin")}챌린저스 코인 ${n(coins.total)}개 · 상급 코인 ${n(coins.advCoins)}개</h2>
+    <h2>${badge("coin")}지금까지 모은 코인</h2>
     <div class="breakdown">${[["레벨", coins.level], ["보스", coins.boss], ["주간 성장", coins.weekly], ["시즌", coins.season]]
       .map(([key, value]) => `<div>${key}<b>${n(value)}개</b></div>`).join("")}</div>
     <h3>주간 성장 미션 · 주마다 ${n(WEEKLY.coins)}개</h3>

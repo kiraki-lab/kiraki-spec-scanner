@@ -1,13 +1,18 @@
 import { expStart, minLevel, maxLevel } from "./lib/build-extra.mjs";
-import { canEnterBoss, expUnits } from "./lib/challengers-score.mjs";
+import { expUnits } from "./lib/challengers-score.mjs";
+import { canEnter, entryLevel } from "./lib/boss-entry.mjs";
 import {
-  active, addProfile, decodeBuild, encodeBuild, loadStore, newStore, removeActive,
-  saveStore, toggle, toggleBoss, validateStore, validName,
+  active, addProfile, adoptStore, decodeBuild, encodeBuild, loadStore, newStore, releaseLocked, removeActive,
+  saveStore, storageKey, toggle, validateStore, validName,
 } from "./lib/state.mjs";
-import { applyPlan, burden, plan, seasonInfo, summary } from "./lib/view-model.mjs";
-import { applyQuestion, bossList, clearUpToLadder, coinView, emblemView, goalOptions, quickGoals, results, rewards, routeView, tableRows } from "./lib/render.mjs";
+import { applyPlan, number, seasonInfo, summary } from "./lib/view-model.mjs";
+import { applyQuestion, capOptions, coinView, emblemView, rewards } from "./lib/render.mjs";
+import { clearsAt, pathOf, setBossClear, toggleSkip } from "./lib/path.mjs";
+import { boardView, columnsView, headline, tierBand } from "./lib/path-view.mjs";
 import { currentWeek, importFirstBosses } from "./lib/emblem.mjs";
-import { badge, icon } from "./lib/icons.mjs";
+import { emptyShop, fillFirst, forecast, maxCount, readCount, setCount } from "./lib/coin-shop.mjs";
+import { seasonText, shopSummary, shopView } from "./lib/shop-view.mjs";
+import { bossLabel } from "./lib/build-extra.mjs";
 import { clearUpTo } from "./lib/boss-order.mjs";
 import { drawCard } from "./lib/build-image.mjs";
 import { matchGoal, selection } from "./lib/recommend.mjs";
@@ -16,16 +21,26 @@ import { recommendView } from "./lib/recommend-view.mjs";
 const byId = id => document.getElementById(id);
 let store;
 let shared = null;
-let tab = "build";
+let tab = "path";
 let recKey = null;
 let undo = null;
-// 되돌리기가 어느 동작에서 왔는지. 빌드 적용은 위쪽 알림줄, 보스 한 번에 체크는 그 칸에 보인다.
-let undoKind = null;
+let undoText = "";
+// 보스 판에서 난이도를 펼친 보스와, 누른 보스까지 한 번에 체크하는 상태.
+let openBoss = null;
+let upTo = false;
+// 저장할 것이 있는가, 그중 이 탭에서 고친 캐릭터는 누구인가.
 let dirty = false;
+const edited = new Set();
 let protectOriginal = false;
+// 이 탭이 마지막으로 읽거나 쓴 저장값. 지금 저장값과 다르면 다른 탭이 고친 것이다.
+let seen = null;
+// 못 들어가는 보스 체크를 풀어서 보여 주는 빌드 → 저장돼 있던 원래 빌드.
+const originals = new WeakMap();
 let pendingSave, messageTimer, pendingRender = null;
 // 하드 스우·데미안 중 고른 쪽. 저장하지 않고 화면에서만 기억한다.
 let pairPick = null;
+// 코인 탭에서 보는 쪽.
+let coinPage = "shop";
 const build = () => shared ?? active(store).build;
 
 function warn(message) {
@@ -46,12 +61,57 @@ function notify(message, ms = 3500) {
   messageTimer = setTimeout(clear, ms);
 }
 
+function protect() {
+  protectOriginal = true;
+  warn("저장한 진행도를 읽지 못해 자동 저장을 멈췄어요. 새 진행도는 백업으로 보관해 주세요.");
+}
+
+const lockedNames = ids => ids.map(id => `${bossLabel(id)}(${entryLevel(id)}레벨부터)`).join(", ");
+
+// 못 들어가는 보스 체크만 풀고 알린다. 그 캐릭터를 고치기 전까지 저장된 원본은 그대로 둔다.
+function openStore(loaded) {
+  const released = [];
+  for (const profile of loaded.profiles) {
+    const { build, locked } = releaseLocked(profile.build);
+    if (!locked.length) continue;
+    originals.set(build, profile.build);
+    profile.build = build;
+    released.push(profile.name + " " + lockedNames(locked));
+  }
+  if (released.length) warn("입장 레벨이 모자란 보스 체크를 풀었어요: " + released.join(" / "));
+  return loaded;
+}
+
+const stored = () => ({ ...store, profiles: store.profiles.map(profile =>
+  ({ ...profile, build: originals.get(profile.build) ?? profile.build })) });
+
+// 다른 탭이 저장한 진행도가 있으면 먼저 읽어 온다. 옛 값으로 덮어쓰지 않게 저장하기 전에도 부른다.
+function pull() {
+  if (protectOriginal) return;
+  let text;
+  try { text = localStorage.getItem(storageKey); } catch { return; }
+  if (text === null || text === seen) return;
+  try { store = adoptStore(store, openStore(validateStore(JSON.parse(text))), edited); }
+  catch { return protect(); }
+  seen = text;
+  // 되돌리기는 이 탭의 옛 기록이라 다른 탭에서 고친 것을 지울 수 있다.
+  undo = null;
+  if (shared) return;
+  // 레벨을 적는 중이면 적던 값을 지우지 않는다.
+  const typing = [byId("level"), byId("exp")].find(input => input === document.activeElement);
+  const value = typing?.value;
+  render();
+  if (typing) typing.value = value;
+}
+
 function flush() {
   clearTimeout(pendingSave);
+  if (dirty) pull();
   if (!dirty || protectOriginal) return;
   try {
-    saveStore(localStorage, store);
+    seen = saveStore(localStorage, stored());
     dirty = false;
+    edited.clear();
     warn("");
   } catch {
     warn("자동 저장을 못 했어요. 백업 내보내기로 진행도를 보관해 주세요.");
@@ -84,14 +144,42 @@ function renderRecommend(now, info) {
   if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
 }
 
+const laterCoins = (data, info) => forecast(data, pathOf(data, pairPick), info.score.status === "reached", new Date());
+
+// 상점 목록은 한 번만 만들고 바뀐 곳만 고친다. 개수를 적다가 옆 단추를 눌러도 단추가 사라지지 않는다.
+function renderCoins(data, info) {
+  const later = laterCoins(data, info);
+  byId("coin-sum").innerHTML = shopSummary(data, { coins: info.coins.total, advCoins: info.coins.advCoins }, later, info.goal.name);
+  for (const button of document.querySelectorAll('[data-action="coin-page"]')) {
+    button.setAttribute("aria-pressed", String(button.dataset.value === coinPage));
+  }
+  byId("shop").hidden = coinPage !== "shop";
+  byId("earn").hidden = coinPage !== "earn";
+  byId("earn").innerHTML = coinView(data, info);
+  const next = document.createElement("template");
+  next.innerHTML = shopView(data, seasonText(later, info.goal.name));
+  const shop = byId("shop");
+  if (!shop.childElementCount) return shop.replaceChildren(next.content);
+  for (const el of next.content.querySelectorAll("[data-live]")) {
+    const old = shop.querySelector(`[data-live="${el.dataset.live}"]`);
+    if (el.matches("button")) old.disabled = el.disabled;
+    else if (el.matches("li")) old.className = el.className;
+    else old.innerHTML = el.innerHTML;
+  }
+  for (const input of next.content.querySelectorAll("input")) shop.querySelector(`[data-shop="${input.dataset.shop}"]`).value = input.value;
+}
+
 let lastWeek;
 function updateSeason() {
   const now = new Date();
   const week = currentWeek(now);
   if (tab === "emblem" && week !== lastWeek) renderEmblem(now);
   if (tab === "recommend" && week !== lastWeek) renderRecommend(now);
+  if (tab === "coins" && week !== lastWeek) renderCoins(build(), summary(build()));
   lastWeek = week;
-  byId("season").innerHTML = seasonInfo(now).map(text => `<span>${text}</span>`).join("");
+  const info = seasonInfo(now);
+  byId("season").textContent = info[0].split(" · ")[0] + " · 미션 마감 " + info[1].split(" · ").at(-1).replace("미션 마감 ", "");
+  byId("season-full").textContent = info.join(" · ");
 }
 
 function setTheme(pink) {
@@ -99,82 +187,113 @@ function setTheme(pink) {
   byId("theme").textContent = pink ? "하얀 모드" : "핑크 모드";
 }
 
-function filterBosses() {
-  const key = byId("search").value.replace(/\s/g, "");
-  const groups = [...document.querySelectorAll(".boss-group")];
-  for (const group of groups) group.hidden = !group.dataset.name.replace(/\s/g, "").includes(key);
-  byId("empty").hidden = groups.some(group => !group.hidden);
+// 난이도 칸을 누른 보스 아래에 두고, 판 밖으로 나가지 않게 민다.
+function placeMenu() {
+  const menu = byId("board").querySelector(".pop");
+  if (!menu) return;
+  const tile = menu.previousElementSibling;
+  const board = menu.parentElement;
+  menu.style.left = Math.max(0, Math.min(tile.offsetLeft, board.offsetWidth - menu.offsetWidth)) + "px";
+  menu.style.top = tile.offsetTop + tile.offsetHeight + 6 + "px";
 }
 
-function renderTable(data, info, center) {
-  const box = byId("table-box");
-  const scrollTop = box.scrollTop;
-  const rows = burden(data);
-  byId("quick").innerHTML = quickGoals(data.goal);
-  const route = plan(data, rows, pairPick);
-  // 스데미 중 고른 보스가 표의 선택한 줄에도 보이게 한다.
-  byId("burden").innerHTML = tableRows(rows.map(row => row.selected ? route.row : row));
-  byId("route").innerHTML = routeView(data, info, route);
-  const selected = box.querySelector(".selected");
-  box.scrollTop = center ? selected.offsetTop - box.querySelector("thead").offsetHeight : scrollTop;
+function renderBoard(data, info, path) {
+  byId("board").innerHTML = boardView(data, info, path, { open: openBoss, upTo, undoText: undo ? undoText : "" });
+  placeMenu();
 }
 
-function render(center = false) {
+function closeMenu() {
+  if (openBoss === null) return;
+  openBoss = null;
+  renderBoard(build(), summary(build()), pathOf(build(), pairPick));
+}
+
+function renderPath(data, info) {
+  const path = pathOf(data, pairPick);
+  byId("tier-band").innerHTML = tierBand(info, path);
+  byId("columns").innerHTML = columnsView(path, info.score.status === "reached");
+  renderBoard(data, info, path);
+  byId("cap").innerHTML = capOptions(data.difficultyCap);
+  byId("lower").checked = data.lowerDifficulty === "include";
+  for (const button of byId("options").querySelectorAll('[data-action="order"]')) {
+    button.setAttribute("aria-pressed", String(button.dataset.value === data.order));
+  }
+  byId("option-text").textContent = [data.order === "easy" ? "쉬운 보스부터" : "적은 횟수로",
+    data.difficultyCap ? bossLabel(data.difficultyCap) + "까지" : "", data.lowerDifficulty === "include" ? "" : "가장 높은 난이도 점수만"]
+    .filter(Boolean).join(" · ");
+  byId("tiers").innerHTML = rewards(info);
+  return headline(info, path);
+}
+
+const tabTitles = {
+  emblem: () => ({ title: "도전의 문장", line: "매주 모은 문장으로 도전자의 장비를 몇 단계까지 키울 수 있는지 봐요." }),
+  coins: ({ coins }) => ({ title: `코인 <span class="hot">${number(coins.total)}개</span>`, line: "살 물건을 담으면 코인이 남는지 바로 보여요." }),
+  recommend: () => ({ title: "추천 빌드", line: "다른 빌드와 내 진행을 주차마다 견줘 봐요." }),
+};
+
+function render() {
   const data = build();
   if (pendingRender !== null) {
     cancelAnimationFrame(pendingRender);
     pendingRender = null;
-    center ||= data.position === null;
   }
   const focused = document.activeElement;
   const info = summary(data);
   byId("shared").hidden = !shared;
-  byId("manage").hidden = !!shared;
-  for (const id of ["profile", "import", "export"]) byId(id).disabled = !!shared;
-  byId("profile").replaceChildren(...(shared ? [new Option("공유받은 빌드")] :
-    store.profiles.map(profile => new Option(profile.name, profile.id, false, profile.id === store.activeProfileId))));
+  for (const id of ["import", "export"]) byId(id).disabled = !!shared;
+  byId("profile-name").textContent = shared ? "공유받은 빌드" : active(store).name;
+  byId("profile-menu").classList.toggle("off", !!shared);
+  if (shared) byId("profile-menu").open = false;
+  byId("profile-name").setAttribute("aria-label", "캐릭터 " + byId("profile-name").textContent);
+  // 공유받은 빌드를 보는 동안에는 내 캐릭터를 바꾸거나 지울 수 없다.
+  byId("profiles").replaceChildren(...(shared ? [] : [...store.profiles.map(profile => {
+    const button = document.createElement("button");
+    button.dataset.action = "profile";
+    button.dataset.value = profile.id;
+    button.setAttribute("aria-pressed", String(profile.id === store.activeProfileId));
+    button.textContent = profile.name;
+    return button;
+  }), ...[["new", "+ 새 캐릭터"], ["rename", "이름 바꾸기"], ["delete", "지금 캐릭터 삭제"]].map(([action, text]) => {
+    const button = document.createElement("button");
+    button.className = "link";
+    button.dataset.action = action;
+    button.textContent = text;
+    return button;
+  })]));
   byId("level").value = data.character.level;
   byId("exp").value = data.character.exp;
-  byId("goal").value = data.goal;
-  byId("goal-icon").innerHTML = badge(data.goal);
-  byId("lower").checked = data.lowerDifficulty === "include";
-  byId("requirement").textContent = info.goal.requirement
-    ? info.goal.requirement + (info.score.hildeMet ? " 솔격 완료" : " 솔격 필요") : "";
-  byId("count").textContent = info.count + "종 체크됨";
-  byId("summary").innerHTML = results(info);
-  byId("undo").hidden = !undo || undoKind !== "apply";
+  // 경험치는 점수에 들어가는 레벨부터 묻되, 이미 적어 둔 값은 숨기지 않는다.
+  byId("exp-box").hidden = data.character.level < expStart && !Number(data.character.exp);
+  document.querySelector(".jump").textContent = `혼자 잡은 ${info.count}종`;
   for (const panel of document.querySelectorAll(".panel")) panel.hidden = panel.id !== tab;
   for (const button of document.querySelectorAll("nav button")) {
     button.setAttribute("aria-pressed", String(button.dataset.value === tab));
   }
-  if (tab === "build") renderTable(data, info, center);
-  if (tab === "boss") {
-    byId("boss-list").innerHTML = bossList(data, info);
-    byId("up-to").innerHTML = clearUpToLadder(data, !!undo && undoKind === "up-to");
-    filterBosses();
-  }
-  if (tab === "tiers") byId("tiers").innerHTML = rewards(info);
+  const { title, line } = tab === "path" ? renderPath(data, info) : tabTitles[tab](info);
+  byId("title").innerHTML = title;
+  byId("line").textContent = line;
   if (tab === "emblem") renderEmblem(new Date());
-  if (tab === "coins") byId("coins").innerHTML = coinView(data, info);
+  if (tab === "coins") renderCoins(data, info);
   if (tab === "recommend") renderRecommend(new Date(), info);
   if (focused instanceof HTMLSelectElement && !focused.isConnected) {
     byId(focused.id)?.focus({ preventScroll: true });
   }
 }
 
-function setBuild(next, previous = null, kind = "apply") {
+function setBuild(next, previous = null, text = "") {
   undo = previous;
-  undoKind = previous ? kind : null;
+  undoText = text;
   if (shared) shared = next;
   else {
     active(store).build = next;
+    edited.add(store.activeProfileId);
     scheduleSave();
   }
 }
 
-function change(next, center = false, previous = null, kind = "apply") {
-  setBuild(next, previous, kind);
-  render(center);
+function change(next, previous = null, text = "") {
+  setBuild(next, previous, text);
+  render();
 }
 
 function changeEmblem(key, value) {
@@ -189,13 +308,13 @@ function renderAfterEdit() {
   if (pendingRender !== null) cancelAnimationFrame(pendingRender);
   pendingRender = null;
   let busy = false;
-  try { busy = !!document.querySelector(".panel :is([data-action], label, input, select):is(:active, :open)"); }
+  try { busy = !!document.querySelector(":is(.panel, .me) :is([data-action], label, input, select):is(:active, :open)"); }
   catch { busy = false; }
   if (busy) {
     pendingRender = requestAnimationFrame(renderAfterEdit);
   } else {
     pendingRender = null;
-    render(true);
+    render();
   }
 }
 
@@ -207,30 +326,47 @@ function setCharacter(level, exp) {
     byId("exp").value = data.character.exp;
     return;
   }
-  const bossClears = data.bossClears.filter(id => canEnterBoss(id, level));
-  if (bossClears.length !== data.bossClears.length && !confirm("입장 레벨이 모자란 힐데 체크를 풀까요?")) {
+  const { bossClears, bossSkips } = clearsAt(data, level);
+  const locked = data.bossClears.filter(id => !bossClears.includes(id));
+  if (locked.length && !confirm(`입장 레벨이 모자란 보스 체크를 풀까요?\n${lockedNames(locked)}`)) {
     byId("level").value = data.character.level;
     return;
   }
-  setBuild({ ...data, character: { level, exp }, bossClears, position: null });
+  setBuild({ ...data, character: { level, exp }, bossClears, bossSkips, position: null });
   renderAfterEdit();
 }
 
+// 레벨을 바꾸는 동안 누른 옛 기둥이 지금보다 앞이면 저장하지 않는다.
+function pickPosition(index) {
+  const data = build();
+  if (index < pathOf(data).rows.findIndex(row => row.now)) return render();
+  change({ ...data, position: index });
+}
+
 function resetView(save = false) {
-  tab = "build";
+  tab = "path";
   recKey = null;
   undo = null;
   pairPick = null;
-  byId("search").value = "";
-  if (save) scheduleSave();
-  render(true);
+  openBoss = null;
+  upTo = false;
+  byId("profile-menu").open = false;
+  // 캐릭터 목록을 바꾼 것은 다른 탭과 섞이지 않게 바로 저장한다.
+  if (save) {
+    dirty = true;
+    flush();
+  }
+  render();
 }
 
 function openHash() {
   shared = null;
   if (location.hash) {
-    try { shared = decodeBuild(location.hash); }
-    catch { notify("공유 링크를 읽을 수 없어요."); }
+    try {
+      const { build: received, locked } = releaseLocked(decodeBuild(location.hash));
+      shared = received;
+      if (locked.length) notify("입장 레벨이 모자란 보스 체크를 풀었어요: " + lockedNames(locked), 8000);
+    } catch { notify("공유 링크를 읽을 수 없어요."); }
   }
   resetView();
 }
@@ -242,16 +378,33 @@ function closeHash(save) {
 }
 
 function profileAction(action) {
+  if (shared && action !== "keep") return;
+  const { id, name: before } = active(store);
+  // 창이 떠 있는 동안 다른 탭에서 목록이 바뀌었으면 엉뚱한 캐릭터를 지우거나 고치지 않는다.
+  const same = () => {
+    pull();
+    const now = active(store);
+    if (now.id === id && now.name === before) return true;
+    notify("다른 탭에서 캐릭터 목록이 바뀌었어요. 다시 골라 주세요.");
+    return false;
+  };
   if (action === "delete") {
     const message = store.profiles.length === 1 ? "마지막 캐릭터의 진행도를 초기화할까요?" : "이 캐릭터를 삭제할까요?";
-    if (!confirm(message)) return;
+    if (!confirm(message) || !same()) return;
     store = removeActive(store);
+    edited.delete(id);
   } else {
-    const name = prompt("캐릭터 이름을 적어 주세요.", action === "rename" ? active(store).name : "")?.trim();
+    const name = prompt("캐릭터 이름을 적어 주세요.", action === "rename" ? before : "")?.trim();
     if (name === undefined) return;
     if (!validName(name)) return notify("이름은 1~24자로 적어 주세요.");
-    if (action === "rename") active(store).name = name;
-    else addProfile(store, name, shared ?? undefined);
+    if (action === "rename") {
+      if (!same()) return;
+      active(store).name = name;
+    } else {
+      pull();
+      addProfile(store, name, shared ?? undefined);
+    }
+    edited.add(store.activeProfileId);
     if (action === "keep") return closeHash(true);
   }
   resetView(true);
@@ -272,11 +425,13 @@ async function importBackup(file) {
   try { backup = validateStore(JSON.parse(await file.text())); }
   catch { return notify("시즌5 백업 파일을 읽을 수 없어요."); }
   if (shared || !confirm(`지금 캐릭터 목록을 백업한 캐릭터 ${backup.profiles.length}개로 바꿀까요?`)) return;
-  try { saveStore(localStorage, backup); }
-  catch { return notify("백업을 저장할 수 없어 기존 진행도를 유지했어요."); }
-  store = backup;
+  try {
+    seen = saveStore(localStorage, backup);
+  } catch { return notify("백업을 저장할 수 없어 기존 진행도를 유지했어요."); }
   dirty = protectOriginal = false;
+  edited.clear();
   warn("");
+  store = openStore(backup);
   resetView();
   notify("백업을 불러왔어요.");
 }
@@ -288,6 +443,7 @@ document.addEventListener("change", event => {
     const key = el.dataset.emblem;
     return changeEmblem(key, toggle(data.emblem[key], el.value));
   }
+  if (el.dataset.shop) return change(setCount(data, el.dataset.shop, readCount(el.value)));
   if (el.dataset.mission) {
     change({ ...data, seasonDone: toggle(data.seasonDone, el.dataset.mission) });
     document.querySelector(`[data-mission="${el.dataset.mission}"]`).focus({ preventScroll: true });
@@ -299,11 +455,7 @@ document.addEventListener("change", event => {
     case "emblem-top-up": return changeEmblem("topUp", el.checked);
     case "level": case "exp":
       return setCharacter(Number(byId("level").value), byId("exp").value.trim());
-    case "profile":
-      if (shared) return;
-      store.activeProfileId = Number(el.value);
-      return resetView(true);
-    case "goal": return change({ ...data, goal: el.value });
+    case "position": return pickPosition(Number(el.value));
     case "lower": return change({ ...data, lowerDifficulty: el.checked ? "include" : "highestOnly" });
     case "cap": return change({ ...data, difficultyCap: el.value || null });
     case "weeklyDone": case "passUsed":
@@ -314,8 +466,11 @@ document.addEventListener("change", event => {
 
 document.addEventListener("click", async event => {
   const button = event.target.closest("[data-action]");
+  if (!event.target.closest("#profile-menu")) byId("profile-menu").open = false;
+  if (openBoss !== null && !event.target.closest(".pop, .tile, [data-action]")) closeMenu();
   if (!button) return;
   const { action, value } = button.dataset;
+  if (!["open", "boss", "skip", "up-to"].includes(action)) closeMenu();
   const data = build();
   switch (action) {
     case "theme": {
@@ -329,24 +484,67 @@ document.addEventListener("click", async event => {
     case "close": return closeHash(false);
     case "minus": case "plus":
       return setCharacter(data.character.level + (action === "plus" ? 1 : -1), data.character.exp);
+    case "profile":
+      if (shared) return;
+      pull();
+      // 지금 캐릭터를 다시 눌렀거나 다른 탭에서 지운 캐릭터면 저장할 것이 없다.
+      if (store.activeProfileId === Number(value) || !store.profiles.some(profile => profile.id === Number(value))) return resetView();
+      store.activeProfileId = Number(value);
+      return resetView(true);
     case "tab":
       tab = value;
-      render(true);
-      if (button.classList.contains("edit")) byId("search").focus();
+      openBoss = null;
+      upTo = false;
+      render();
+      scrollTo({ top: 0 });
       break;
-    case "goal": change({ ...data, goal: value }); break;
+    case "jump":
+      if (tab !== "path") {
+        tab = "path";
+        render();
+      }
+      byId("board").scrollIntoView({ block: "start" });
+      break;
+    case "open":
+      openBoss = openBoss === value ? null : value;
+      render();
+      byId("board").querySelector(".pop")?.scrollIntoView({ block: "nearest" });
+      break;
+    case "mode":
+      upTo = !upTo;
+      openBoss = null;
+      render();
+      break;
+    // 목표가 바뀌면 보여 줄 레벨도 새로 고른다.
+    case "goal":
+      // 추천 탭에서 골라 둔 다른 티어의 빌드가 새 목표 대신 나오지 않게 한다.
+      recKey = null;
+      change({ ...data, goal: value, position: null });
+      break;
     case "rec-tier": case "rec-pick":
       recKey = action === "rec-tier" ? selection(value).plan.key : value;
       renderRecommend(new Date());
       break;
-    case "rec-goal": change(matchGoal(data, selection(data.goal, value).plan)); break;
-    case "position":
-      change({ ...data, position: Number(value) });
-      if (matchMedia("(max-width: 900px)").matches) byId("route").scrollIntoView({ block: "start" });
-      break;
+    case "rec-goal": change({ ...matchGoal(data, selection(data.goal, value).plan), position: null }); break;
+    case "position": pickPosition(Number(value)); break;
     case "order": change({ ...data, order: value }); break;
-    case "skip": change({ ...data, bossSkips: toggle(data.bossSkips, value) }); break;
+    case "skip": change(toggleSkip(data, value)); break;
     case "pair": pairPick = value; render(); break;
+    case "coin-page": coinPage = value; render(); break;
+    case "buy": {
+      const [id, by] = value.split(":");
+      change(setCount(data, id, by === "max" ? maxCount(id) : (data.shop?.[id] ?? 0) + Number(by)));
+      break;
+    }
+    case "fill": {
+      const next = fillFirst(data, laterCoins(data, summary(data)));
+      if (JSON.stringify(next.shop) === JSON.stringify(data.shop)) notify("더 담을 코인이 없거나 이미 다 담았어요.");
+      else change(next);
+      break;
+    }
+    case "empty":
+      if (data.shop && confirm("담은 물건을 모두 비울까요?")) change(emptyShop(data));
+      break;
     case "import-first": return changeEmblem("first", importFirstBosses(data.bossClears));
     case "emblem-row": {
       const key = button.dataset.key;
@@ -356,8 +554,8 @@ document.addEventListener("click", async event => {
       return changeEmblem(key, all ? now.filter(id => !ids.includes(id)) : [...now, ...ids.filter(id => !now.includes(id))]);
     }
     case "boss":
-      // 레벨을 내리는 동안 누른 힐데는 새 레벨로 입장할 수 있어야 한다.
-      if (canEnterBoss(value, data.character.level)) change(toggleBoss(data, value));
+      // 레벨을 내리는 동안 누른 보스는 새 레벨로 입장할 수 있어야 한다.
+      if (canEnter(value, data.character.level)) change(setBossClear(data, value));
       break;
     case "clear":
       if (confirm("잡은 보스 체크를 모두 지울까요?")) change({ ...data, bossClears: [] });
@@ -365,19 +563,19 @@ document.addEventListener("click", async event => {
     case "apply": {
       // 방금 입력한 레벨로 계산한 목록을 보여 주기 전에 적용하지 않는다.
       if (pendingRender !== null) {
-        render(true);
+        render();
         return notify("레벨과 경험치에 맞춰 바뀐 빌드를 확인해 주세요.");
       }
-      const route = plan(data, undefined, pairPick);
+      const route = pathOf(data, pairPick);
       const next = applyPlan(data, route);
       const removing = data.bossClears.some(id => !next.bossClears.includes(id));
       if (route.row.feasible && confirm(applyQuestion(route, removing, data.character))) {
-        change(next, true, data);
-        byId("undo").scrollIntoView({ block: "nearest" });
+        change(next, data, "여기까지 체크했어요.");
+        byId("board").scrollIntoView({ block: "nearest" });
       }
       break;
     }
-    case "undo": if (undo) change(undo, true); break;
+    case "undo": if (undo) change(undo); break;
     case "up-to": {
       // 방금 바꾼 레벨로 버튼을 다시 그리기 전에는 체크하지 않는다.
       if (pendingRender !== null) {
@@ -388,8 +586,9 @@ document.addEventListener("click", async event => {
       const { build: next, added } = clearUpTo(data, value);
       if (!added.length) notify("이미 모두 체크돼 있어요.");
       else {
-        change(next, false, data, "up-to");
-        notify(`보스 ${added.length}종을 더 체크했어요.`);
+        openBoss = null;
+        upTo = false;
+        change(next, data, `${added.length}개를 더 체크했어요.`);
       }
       break;
     }
@@ -420,50 +619,67 @@ document.addEventListener("click", async event => {
     }
     case "image": {
       const canvas = document.createElement("canvas");
-      drawCard(canvas, data, summary(data), plan(data, undefined, pairPick));
+      const info = summary(data);
+      let path = pathOf(data, pairPick);
+      // 목표에 닿았으면 전에 고른 높은 레벨이 아니라 지금 레벨로 그린다.
+      if (info.score.status === "reached") path = pathOf({ ...data, position: path.rows.findIndex(row => row.now) });
+      drawCard(canvas, data, info, path);
       canvas.toBlob(blob => blob ? download(blob, "챌린저스-빌드.png") : notify("이미지를 저장할 수 없어요."), "image/png");
       break;
     }
     case "export":
-      download(new Blob([JSON.stringify(store, null, 2)], { type: "application/json" }), "챌린저스-시즌5.json");
+      download(new Blob([JSON.stringify(stored(), null, 2)], { type: "application/json" }), "챌린저스-시즌5.json");
       break;
     case "import": byId("file").click(); break;
   }
-  if (event.detail === 0 && !button.isConnected && value) {
-    const replacement = document.querySelector(`[data-action="${action}"][data-value="${value}"]`);
+  // 키보드로 눌러 단추가 사라졌으면 이어서 누를 단추로 옮긴다.
+  if (event.detail === 0 && !button.isConnected && ["up-to", "apply", "undo"].includes(action)) {
+    byId("board").querySelector(`[data-action="${undo ? "undo" : "mode"}"]`)?.focus({ preventScroll: true });
+  } else if (event.detail === 0 && !button.isConnected && value) {
+    const replacement = document.querySelector(`[data-action="${action}"][data-value="${value}"]`)
+      ?? (openBoss && byId("board").querySelector(`[data-action="open"][data-value="${openBoss}"]`));
     (replacement?.querySelector("button") ?? replacement)?.focus({ preventScroll: true });
   }
 });
 
-try { store = loadStore(localStorage); }
-catch {
-  protectOriginal = true;
+try {
+  seen = localStorage.getItem(storageKey);
+  store = openStore(loadStore(localStorage));
+} catch {
   store = newStore();
-  warn("저장한 진행도를 읽지 못해 자동 저장을 멈췄어요. 새 진행도는 백업으로 보관해 주세요.");
+  protect();
 }
 try { setTheme(localStorage.getItem("kiraki-challengers-theme") === "kiraki"); }
 catch { setTheme(false); }
 
-byId("goal").innerHTML = goalOptions;
-const navPaths = {
-  route: "M3 13a1.5 1.5 0 1 0 0-.01M13 3a1.5 1.5 0 1 0 0-.01M4.5 13H10a2.5 2.5 0 0 0 0-5H6a2.5 2.5 0 0 1 0-5h5.5",
-  star: "M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z",
-};
-for (const button of document.querySelectorAll("nav [data-item], nav [data-boss], nav [data-svg]")) {
-  const { item, boss: face, svg } = button.dataset;
-  const mark = item ? badge(item) : face ? icon(face)
-    : `<svg class="nav-svg" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${navPaths[svg]}"/></svg>`;
-  button.insertAdjacentHTML("afterbegin", mark);
-}
-byId("exp-hint").textContent = expStart + "레벨부터 경험치도 점수에 들어가요.";
-byId("planner").textContent = expStart + "까지 며칠 ↗";
-byId("search").addEventListener("input", filterBosses);
+byId("planner").textContent = expStart + "까지 며칠 걸릴까 ↗";
 for (const id of ["level", "exp"]) byId(id).addEventListener("keydown", event => {
   if (event.key === "Enter") event.target.blur();
 });
+document.addEventListener("keydown", event => {
+  if (event.key === "Enter" && event.target.dataset.shop) event.target.blur();
+  if (event.key !== "Escape") return;
+  if (byId("profile-menu").open) {
+    byId("profile-menu").open = false;
+    byId("profile-name").focus();
+  }
+  if (openBoss !== null) {
+    const boss = openBoss;
+    closeMenu();
+    byId("board").querySelector(`[data-action="open"][data-value="${boss}"]`)?.focus({ preventScroll: true });
+  }
+});
+byId("profile-name").addEventListener("click", event => { if (shared) event.preventDefault(); });
+window.addEventListener("resize", placeMenu);
 window.addEventListener("hashchange", openHash);
 window.addEventListener("pagehide", flush);
-document.addEventListener("visibilitychange", () => document.hidden ? flush() : updateSeason());
+window.addEventListener("storage", pull);
+window.addEventListener("pageshow", pull);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return flush();
+  pull();
+  updateSeason();
+});
 updateSeason();
 setInterval(updateSeason, 30000);
 openHash();

@@ -8,7 +8,9 @@ import { bossRoute, coinTotals, scoreGoal } from "../lib/challengers-score.mjs";
 import { artifactCaps, bossLabel, tiers } from "../lib/build-extra.mjs";
 import { applyPlan, burden, ladder, plan, seasonInfo, summary } from "../lib/view-model.mjs";
 import { newBuild } from "../lib/state.mjs";
-import { bossList, coinView, rewards, routeView, tableRows, quickGoals, results } from "../lib/render.mjs";
+import { coinView, rewards } from "../lib/render.mjs";
+import { pathOf } from "../lib/path.mjs";
+import { boardView, columnsView, headline, tierBand } from "../lib/path-view.mjs";
 import { drawCard } from "../lib/build-image.mjs";
 
 // Pin order 02 even on a checkout without the sibling B worktree.
@@ -51,7 +53,10 @@ test("대표 사례 · 주문 02는 같은 보스의 하위 난이도를 묶어 
   assert.equal(bossLabel(route.picks.at(-1).id), "노멀 세렌");
   assert.equal(route.row.projectedTotal, 51900);
   assert.equal(route.picks.at(-1).reaches, true);
-  assert.match(routeView(sample, info, route), /여기까지 7종 더 잡으면 다이아몬드 · 총점 51,900점/);
+  const now = pathOf({ ...sample, position: route.row.index });
+  assert.equal(headline(info, now).title.replace(/<[^>]+>/g, ""), "지금 레벨이면 보스 7종");
+  assert.equal(headline(info, now).line, "하드 검은 마법사까지 보스 7종 잡으면 다이아몬드예요.");
+  assert.match(tierBand(info, now), /다 하면 51,900점/);
 });
 
 test("결과 네 칸은 점수·힐데·코인 계산과 일치한다", () => {
@@ -71,8 +76,10 @@ test("결과 네 칸은 점수·힐데·코인 계산과 일치한다", () => {
     const pending = summary(noHilde);
     assert.equal(pending.current.id, "diamond");
     assert.equal(pending.score.status, "scoreOnly");
-    assert.match(results(pending), /익스트림 힐데/);
-    assert.doesNotMatch(results(pending), /달성!/);
+    const route = pathOf(noHilde);
+    assert.match(headline(pending, route).line, /익스트림 힐데/);
+    assert.doesNotMatch(headline(pending, route).title, /달성!/);
+    assert.match(headline(info, pathOf(build)).title, /달성!/);
   }
 });
 
@@ -89,13 +96,18 @@ test("부담 표는 경험치 경계를 버림 처리하고 선택과 지금을 
   }
 });
 
+// 넥슨 게임정보의 입장 레벨을 시험 쪽에 따로 적어 둔다. 계산식은 힐데만 막으므로 나머지는 뺀 보스로 넘긴 결과와 같아야 한다.
+const ENTRY = { kalos: 265, adversary: 270, kaling: 275, bellona: 280, brilliantOmen: 280 };
+const shutAt = level => BOSS_MISSIONS.filter(row => level < (ENTRY[row.boss] ?? 0)).map(row => row.id);
+
 test("모든 구간의 추천 수와 달성 여부를 B로 다시 계산하고 적용 전 입력을 보존한다", () => {
   for (const order of ["easy", "fewest"]) {
     const data = { ...sample, order, goal: "grandmaster", difficultyCap: "hilde.hard", bossSkips: ["bellona.easy"] };
     const rows = burden(data);
     for (const row of rows) {
       const before = structuredClone(data);
-      const route = bossRoute({ ...data, character: { level: row.level, exp: row.exp } });
+      const route = bossRoute({ ...data, character: { level: row.level, exp: row.exp },
+        bossSkips: [...data.bossSkips, ...shutAt(row.level)] });
       assert.equal(row.feasible, route.status === "reached");
       assert.equal(row.bossCount, route.rows.filter(item => !item.locked && !item.done).length);
       assert.equal(row.projectedTotal, route.projected.total);
@@ -119,7 +131,9 @@ test("입장·제외·상한·점수 부족은 완료로 보이지 않는다", (
     const route = plan(build);
     assert.equal(route.row.blockedReason, reason);
     assert.ok(route.row.reason);
-    assert.doesNotMatch(routeView(build, summary(build), route), /여기까지|내 진행도에 체크하기/);
+    const shown = pathOf({ ...build, position: route.row.index });
+    assert.match(headline(summary(build), shown).title, /아직 못 가요/);
+    assert.doesNotMatch(columnsView(shown, false), /data-action="apply"/);
   }
 });
 
@@ -148,16 +162,20 @@ test("한국 날짜 기준 목요일 0시, 마감, 리프 전환", () => {
   assert.equal(at("2027-04-01T00:00:00")[2], "리프 종료");
 });
 
-test("화면에 보스 37개와 자동 완료, 시즌 미션 33개, 목표 10개와 현재 줄을 표시한다", () => {
+test("화면에 보스 21종과 난이도 37개, 시즌 미션 33개, 목표 10개와 지금 레벨을 표시한다", () => {
   const build = { ...sample, bossClears: ["lotus.extreme"] };
   const info = summary(build);
-  const list = bossList(build, info);
+  const path = pathOf(build);
+  const bosses = [...new Set(BOSS_MISSIONS.map(row => row.boss))];
+  const list = bosses.map(open => boardView(build, info, path, { open })).join("");
+  assert.equal(list.match(/data-action="open"/g).length, 21 * 21);
   assert.equal(list.match(/data-action="boss"/g).length, 37);
-  assert.equal(list.match(/자동 완료/g).length, 2);
+  // 스우는 익스트림만 체크해도 낮은 난이도까지 체크로 보인다.
+  assert.equal(boardView(build, info, path, { open: "lotus" }).match(/aria-pressed="true"/g).length, 3);
   assert.equal(coinView(build, info).match(/data-mission=/g).length, 33);
-  assert.equal(quickGoals(build.goal).match(/data-action="goal"/g).length, TIERS.length);
+  assert.equal(tierBand(info, path).match(/data-action="goal"/g).length, TIERS.length);
   assert.equal(rewards(info).match(/<article/g).length, 10);
-  assert.equal(tableRows(burden(build)).match(/class="now selected"/g).length, 1);
+  assert.equal(columnsView(path, false).match(/<small>지금 /g).length, 1);
   assert.doesNotMatch(list, /undefined/);
 });
 

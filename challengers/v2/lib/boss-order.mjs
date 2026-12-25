@@ -1,5 +1,5 @@
 import { BOSS_MISSIONS } from "./challengers-s5-data.mjs";
-import { canEnterBoss } from "./challengers-score.mjs";
+import { canEnter } from "./boss-entry.mjs";
 
 // 쉬운 보스부터 어려운 보스 순서. 보스컷 배율 순서를 따르고, 그 표에 없는
 // 옛 보스는 맨 앞, 메이린·힐데는 시즌 미션 점수와 도전자의 장비 단계로 끼운다.
@@ -19,6 +19,9 @@ const missions = new Map(BOSS_MISSIONS.map(row => [row.id, row]));
 
 export const bossRank = id => order.get(id);
 
+// 계산식은 점수 순서로 돌려준다. 화면의 번호는 쉬운 보스부터 붙인다.
+export const byRank = picks => picks.toSorted((a, b) => bossRank(a.id) - bossRank(b.id));
+
 // 보스 묶음을 가장 쉬운 난이도 기준으로 줄 세운다.
 export const BOSS_GROUP_ORDER = Object.freeze([...new Set(BOSS_ORDER.map(id => missions.get(id).boss))]);
 
@@ -30,7 +33,7 @@ export function clearUpTo(build, id) {
   const level = build.character.level;
   const highest = new Map();
   for (const row of BOSS_MISSIONS) {
-    if (order.get(row.id) > limit || !canEnterBoss(row.id, level)) continue;
+    if (order.get(row.id) > limit || !canEnter(row.id, level)) continue;
     if (!highest.has(row.boss) || highest.get(row.boss).rank < row.rank) highest.set(row.boss, row);
   }
   // 저장된 체크는 한 보스에 여러 난이도가 있을 수 있으니 가장 높은 것만 본다.
