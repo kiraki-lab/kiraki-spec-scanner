@@ -17,7 +17,7 @@
       if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme;
     } catch (_) {}
   </script>
-  <link rel="stylesheet" href="./styles.css?v=0.29.0">
+  <link rel="stylesheet" href="./styles.css?v=0.30.0">
 </head>
 <body>
   <div class="app-shell">
@@ -37,7 +37,7 @@
     </header>
 
     <section class="hero" id="top">
-      <p class="eyebrow">스카니아 · 월드 통합 경매장</p>
+      <p class="eyebrow">스카니아 · 루나 · 챌린저스1~3 등 통합 경매장 가격 <span>챌린저스4 · 에오스 · 핼리오스는 다른 경매장</span></p>
       <h1>캐시템 메소 효율 순위</h1>
       <p class="hero-lead">넥슨캐시로 사서 경매장에 팔 때, 1억 메소를 싸게 얻는 순서입니다. 숫자가 낮을수록 이득입니다.</p>
     </section>
@@ -86,7 +86,7 @@
                 <div class="step-body">
                   <div class="quick-group" role="group" aria-label="경매장 수수료">
                     <button type="button" data-fee="5">5%<small>일반</small></button>
-                    <button type="button" data-fee="3">3%<small>MVP</small></button>
+                    <button type="button" data-fee="3">3%<small>MVP 실버부터</small></button>
                   </div>
                   <select id="ah-fee-rate" hidden>
                     <option value="5">5% 일반</option>
@@ -105,7 +105,7 @@
                     <strong>크레딧 반영</strong>
                     <em id="credit-toggle-state">OFF</em>
                   </label>
-                  <p class="step-note"><span id="credit-basis"></span>넥슨캐시 결제액의 5%가 쌓입니다. 켜면 쌓이는 크레딧 값까지 순위에 넣습니다.</p>
+                  <p id="credit-basis" class="step-note">넥슨캐시 결제액의 5%가 쌓입니다. 켜면 쌓이는 크레딧 값까지 순위에 넣습니다.</p>
                 </div>
               </div>
 
@@ -129,21 +129,39 @@
           </div>
         </aside>
 
-        <section id="conclusion" class="conclusion" aria-label="결론"></section>
+        <section class="conclusion" aria-label="결론">
+          <div id="conclusion"></div>
+          <div id="meso-market" class="market">
+            <label class="market-ask">
+              <span>메소마켓은 1억 메소에</span>
+              <input id="meso-market-point" type="number" min="0" step="1" inputmode="numeric" autocomplete="off" placeholder="값 넣기" aria-label="메소마켓 1억 메소 값 (메이플포인트)">
+              <em>메이플포인트</em>
+            </label>
+            <strong id="meso-market-won" class="market-won" aria-live="polite"></strong>
+            <span id="meso-market-count" class="market-count" aria-live="polite"></span>
+          </div>
+        </section>
 
         <section class="card rank-card" aria-label="효율 순위">
           <div class="card-head">
             <span class="card-tag">순위</span>
             <h2>1억 메소를 싸게 얻는 순서</h2>
           </div>
-          <p id="rank-price-date"></p>
-          <p id="premise-line" class="premise-line"></p>
+          <div class="rank-tools">
+            <div class="rank-kinds" role="group" aria-label="볼 상품">
+              <button type="button" data-rank-kind="all" aria-pressed="true">전체</button>
+              <button type="button" data-rank-kind="single" aria-pressed="false">단품</button>
+              <button type="button" data-rank-kind="package" aria-pressed="false">패키지</button>
+            </div>
+            <p id="rank-price-date"></p>
+          </div>
+          <p id="rank-kind-note" hidden>번호는 전체 순위입니다.</p>
+          <ol id="rank-rows" class="row-list"></ol>
+          <button id="rank-more" class="ghost-button wide-button" type="button" hidden></button>
           <p id="resting-banner" class="notice-line" hidden>
             <span id="resting-banner-text"></span>
             <button class="link-button" type="button" data-goto-tab="waiting">재판매 대기 보기</button>
           </p>
-          <ol id="rank-rows" class="row-list"></ol>
-          <button id="rank-more" class="ghost-button wide-button" type="button" hidden></button>
         </section>
       </section>
 
@@ -320,6 +338,6 @@
     </tr>
   </template>
 
-  <script type="module" src="./app.js?v=0.29.0"></script>
+  <script type="module" src="./app.js?v=0.30.0"></script>
 </body>
 </html>

@@ -161,6 +161,7 @@ button, summary { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 .hero { padding: 28px 0 20px; }
 .eyebrow { color: var(--accent-text); font-size: 12px; font-weight: 800; letter-spacing: .04em; }
+.eyebrow span { margin-left: 6px; color: var(--muted); font-weight: 600; letter-spacing: 0; }
 .hero h1 { margin: 6px 0 6px; font-family: "Jua", sans-serif; font-size: clamp(26px, 4.4vw, 42px); font-weight: 400; line-height: 1.2; }
 .hero-lead { color: var(--ink-soft); font-size: 15px; }
 
@@ -205,14 +206,27 @@ button, summary { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .rank-layout {
   display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 16px; align-items: start;
   grid-template-areas: "input conclusion" "input rank";
+  grid-template-rows: auto 1fr;
 }
 .rank-layout[hidden] { display: none; }
 .input-card { grid-area: input; position: sticky; top: 12px; }
 .conclusion { grid-area: conclusion; min-width: 0; }
 .rank-card { grid-area: rank; }
 .rank-card .card-head { margin-bottom: 4px; }
+.rank-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 8px 0 4px; }
+.rank-kinds { display: flex; gap: 6px; }
+.on-phone { display: none; }
+.rank-kinds button {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px;
+  background: transparent; color: var(--ink-soft); font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+.rank-kinds button:hover { background: var(--panel-soft); }
+.rank-kinds em { color: var(--muted); font-size: 12px; font-style: normal; font-variant-numeric: tabular-nums; }
+.rank-kinds [aria-pressed="true"], .rank-kinds [aria-pressed="true"]:hover { border-color: var(--tab-active); background: var(--tab-active); color: var(--tab-active-ink); }
+.rank-kinds [aria-pressed="true"] em { color: var(--tab-active-sub); }
 #rank-price-date { color: var(--accent-text); font-size: 14px; font-weight: 800; }
-#premise-line { margin: 4px 0 8px; padding: 0; background: none; }
+#rank-kind-note { margin: 2px 0 4px; color: var(--muted); font-size: 12px; }
+#resting-banner { margin: 12px 0 0; }
 #settings-toggle { display: none; }
 #discount-note { color: var(--ink-soft); }
 
@@ -266,6 +280,7 @@ button, summary { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 input[type="number"], input[type="search"], select {
   width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink);
 }
+input::placeholder { color: var(--muted); opacity: 1; }
 input:focus, select:focus { outline: 2px solid var(--accent-text); outline-offset: 0; border-color: transparent; }
 
 .switch { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
@@ -280,6 +295,8 @@ input:focus, select:focus { outline: 2px solid var(--accent-text); outline-offse
 
 /* 결론 */
 .conclusion { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+#conclusion { display: contents; }
+#conclusion:not(:has(.often)) + .market { grid-column: span 2; }
 .verdict {
   display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 20px; border-radius: 20px;
   background: var(--accent); color: var(--accent-ink); box-shadow: var(--shadow);
@@ -290,18 +307,30 @@ input:focus, select:focus { outline: 2px solid var(--accent-text); outline-offse
 .verdict-won { font-size: clamp(40px, 5vw, 56px); font-weight: 800; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .verdict-name { font-size: 18px; font-weight: 800; }
 .verdict-meta { font-size: 12px; font-weight: 500; }
+.verdict-sales { font-size: 13px; font-weight: 700; text-wrap: balance; }
 .verdict .item-badges { margin-top: 3px; }
 .verdict .evidence-pill, .verdict .market-warning-pill { background: rgba(255, 255, 255, .92); color: #7a1538; }
 
-.runner-up {
-  display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 20px;
-  background: var(--panel); box-shadow: var(--shadow);
+.often, .market {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 20px;
+  background: var(--panel); color: inherit; box-shadow: var(--shadow); text-align: left;
 }
-.runner-rank { color: var(--muted); font-size: 12px; font-weight: 800; }
-.runner-up > strong { font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.runner-name { font-size: 14px; font-weight: 700; }
-.runner-meta { color: var(--muted); font-size: 12px; }
-.runner-up .item-badges { margin-top: 6px; }
+.often { display: grid; grid-template: "label label" auto "won unit" auto "item item" auto / auto minmax(0, 1fr); align-content: start; align-items: baseline; gap: 4px 6px; }
+.often:hover .often-name { color: var(--accent-text); }
+.often-label { grid-area: label; }
+.often-won { grid-area: won; }
+.often-unit { grid-area: unit; color: var(--ink-soft); font-size: 12px; font-weight: 700; }
+.often-label, .market-ask { color: var(--ink-soft); font-size: 13px; font-weight: 700; text-wrap: balance; }
+.often-won, .market-won { font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.often-item { grid-area: item; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.often-name { font-size: 14px; }
+.often-meta { color: var(--good-text); font-size: 12px; font-weight: 700; }
+.market-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.market-ask span { width: 100%; }
+.market-ask input[type="number"] { flex: 0 1 96px; width: 96px; min-height: 40px; text-align: right; }
+.market-ask em { font-style: normal; font-weight: 600; }
+.market-won:empty { display: none; }
+.market-count { color: var(--muted); font-size: 12px; }
 
 /* 순위 줄 */
 .list-row { border-top: 1px solid var(--line-soft); }
@@ -313,7 +342,13 @@ input:focus, select:focus { outline: 2px solid var(--accent-text); outline-offse
 .list-row-main:hover .item-name { color: var(--accent-text); }
 #waiting-rows .list-row-main, #package-rows .list-row-main { grid-template-columns: 76px minmax(0, 1fr) 84px 108px 118px 14px; }
 .row-rank { min-width: 0; }
-.row-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.row-item { display: flex; flex-flow: row wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+.row-item .item-name, .row-item .item-meta { width: 100%; }
+.row-sales { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.row-sales.is-often { color: var(--good-text); font-weight: 700; }
+.market-line { padding: 7px 12px; border-radius: 8px; background: var(--info-soft); color: var(--info-text); font-size: 12px; }
+.market-line b { margin-right: 6px; font-variant-numeric: tabular-nums; }
+.market-line + .list-row { border-top: 0; }
 .row-figures { display: contents; }
 .row-figure { display: flex; flex-direction: column; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .row-figure small { color: var(--ink-soft); font-size: 12px; }
@@ -328,8 +363,11 @@ input:focus, select:focus { outline: 2px solid var(--accent-text); outline-offse
 .row-detail dl div { display: flex; justify-content: space-between; gap: 8px; }
 .row-detail dt { color: var(--muted); font-size: 12px; }
 .row-detail dd { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row-detail dd { text-align: right; }
+.row-detail dd small { display: block; color: var(--ink-soft); font-size: 11px; font-weight: 500; }
 .row-detail p { color: var(--ink-soft); font-size: 12px; }
 .row-detail .link-button { justify-self: start; }
+.row-detail .is-low { color: var(--warn-text); font-weight: 700; }
 /* 판매가 추이. 판매가 선 하나, 점에 올리거나 누르면 그날 매물·체결이 보인다. */
 .price-chart { margin: 0; padding: 12px 12px 6px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--panel); }
 .price-chart figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 6px; }
@@ -367,10 +405,28 @@ input:focus, select:focus { outline: 2px solid var(--accent-text); outline-offse
 .sale-editor small { color: var(--muted); font-size: 11px; }
 .sale-editor-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sale-editor-row label { display: flex; flex: 1 1 220px; max-width: 440px; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 700; }
-.sale-editor-row label span { flex: 1 1 auto; min-width: 4em; }
+.sale-editor-row label > span { flex: 1 1 auto; min-width: 4em; }
 .sale-editor-row em { color: var(--muted); font-style: normal; }
 .sale-editor-row .sale-editor-input { flex: 0 0 96px; width: 96px; min-height: 40px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: inherit; font: inherit; text-align: right; }
-.sale-editor-save { min-height: 40px; padding: 6px 14px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.sale-editor-save { min-height: 40px; padding: 6px 14px; border: 0; border-radius: 8px; background: var(--plain-soft); color: var(--plain-text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.is-typed .sale-editor-save { background: var(--accent); color: var(--accent-ink); }
+/* 패키지에 든 물건. 왼쪽에 매물과 팔린 기록, 오른쪽에 판매가. */
+.sale-editor-row.is-part { align-items: center; padding: 10px 0; border-top: 1px solid var(--line-soft); }
+.sale-editor-row.is-part:first-child { padding-top: 2px; border-top: 0; }
+.sale-editor-row.is-part label {
+  display: grid; flex: 1 1 200px; max-width: none; gap: 1px 10px;
+  grid-template: "info input unit" auto "beside input unit" auto / minmax(0, 1fr) auto auto;
+}
+.part-info { grid-area: info; display: grid; gap: 1px; min-width: 0; }
+.part-beside { grid-area: beside; min-width: 0; }
+.is-part .sale-editor-input { grid-area: input; }
+.is-part em { grid-area: unit; }
+.part-top { color: var(--accent-text); font-size: 11px; font-weight: 800; }
+.part-name { font-size: 13px; font-weight: 700; }
+.part-share { margin-left: 2px; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.sale-editor .part-record { color: var(--ink-soft); display: block; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; text-wrap: pretty; }
+.sale-editor .part-record.is-low { color: var(--warn-text); font-weight: 700; }
+.part-price, .part-drop { display: inline-block; }
 .local-pill { color: var(--warn-text); }
 .data-credit { margin: 24px 0 8px; color: var(--muted); font-size: 11px; text-align: center; }
 
@@ -533,10 +589,22 @@ details.sale-item[open] { padding-bottom: 10px; }
 
 @media (max-width: 760px) {
   .app-shell { padding: 0 16px 40px; }
-  .topbar { flex-wrap: wrap; padding: 5px 0; gap: 2px; }
+  .topbar { flex-wrap: wrap; min-height: 52px; padding: 5px 0; gap: 2px; }
   .topbar-actions { width: 100%; }
   .sync-card { flex: 1; }
-  .sync-card span:not(.sync-dot) { display: none; }
+  .sync-card:not(.ready) span:not(.sync-dot) { display: none; }
+  /* 다 불러왔으면 자리를 비워 머리글을 한 줄로 만든다. 읽기 프로그램에는 남긴다. */
+  .sync-card.ready { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  /* 판매가를 고치거나 되돌린 뒤에만 화면 아래에 잠깐 띄운다. 떠 있는 동안에도 뒤의 단추가 눌리게 한다. */
+  .sync-card.is-note {
+    position: fixed; z-index: 10; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); left: 16px; width: auto; height: auto; padding: 12px 16px;
+    border-radius: 14px; background: var(--tab-active); color: var(--tab-active-ink); clip-path: none; box-shadow: var(--shadow); pointer-events: none;
+  }
+  .sync-card.is-note .sync-dot { display: none; }
+  .sync-card.is-note span:not(.sync-dot) { color: var(--tab-active-sub); font-size: 12px; }
+  .topbar-actions:has(.sync-card.ready) { width: auto; margin-left: auto; }
+  .topbar .channel-link, .topbar .ghost-button { padding: 0 9px; }
+  .eyebrow span { display: block; margin-left: 0; }
   .hero { padding: 10px 0; }
   .hero h1 { margin: 2px 0 4px; }
   .hero-lead { font-size: 13px; }
@@ -546,21 +614,50 @@ details.sale-item[open] { padding-bottom: 10px; }
   .view-tabs span { display: none; }
   .card { padding: 16px; border-radius: 18px; }
 
-  .conclusion { grid-template-columns: minmax(0, 1fr); }
-  .verdict { gap: 2px; padding: 14px 16px; border-radius: 16px; }
-  .verdict-won { font-size: 36px; }
-  .runner-up { display: none; }
+  /* 폰에서는 결론 셋을 한 상자에 위아래로 쌓는다. */
+  .conclusion { grid-template-columns: minmax(0, 1fr); gap: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); box-shadow: var(--shadow); }
+  #conclusion:not(:has(.often)) + .market { grid-column: auto; }
+  .verdict { gap: 1px; padding: 12px 16px; border-radius: 0; box-shadow: none; }
+  .verdict-name { font-size: 16px; }
+  .verdict-won { font-size: 34px; }
+  .verdict-sales { font-size: 12px; }
+  .often, .market { padding: 8px 16px; border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; box-shadow: none; }
+  .market { border-top: 1px solid var(--line-soft); }
+  .often { grid-template: "label unit" auto "item won" auto / minmax(0, 1fr) auto; gap: 1px 8px; }
+  /* 상자가 넘치는 것을 자르므로 키보드 테두리는 안쪽에 그린다. */
+  .often:focus-visible { outline-offset: -4px; }
+  .often-label { color: var(--ink-soft); font-size: 12px; }
+  .often-unit { font-size: 11px; font-weight: 500; text-align: right; }
+  .often-item { flex-flow: row wrap; align-items: baseline; gap: 0 6px; }
+  .often-won { font-size: 17px; text-align: right; }
+  .market { flex-flow: row wrap; align-items: baseline; gap: 2px 8px; }
+  .market-ask { width: 100%; flex-wrap: nowrap; gap: 6px; font-size: 13px; }
+  .market-ask span, .market-ask em { flex: none; width: auto; }
+  .market-ask input[type="number"] { flex: 1 1 60px; width: 60px; max-width: 110px; }
+  .market-won { font-size: 17px; }
   .rank-card { padding: 12px 14px; }
-  .rank-card .card-head { margin-bottom: 2px; }
-  .rank-card h2 { font-size: 17px; }
-  #premise-line { font-size: 11px; margin: 2px 0 4px; }
-  #resting-banner { padding-top: 4px; margin-bottom: 4px; flex-wrap: nowrap; color: var(--ink-soft); }
+  /* 위에서 이미 같은 말을 했으므로 폰에서는 목록 제목을 읽기 프로그램에만 남긴다. */
+  .rank-card .card-head { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .rank-tools { gap: 4px 8px; margin: 0 0 6px; }
+  .rank-kinds button { padding: 0 9px; }
+  .on-wide { display: none; }
+  .on-phone { display: inline; }
+  #rank-price-date { font-size: 13px; }
+  .market:not(.is-filled) .market-count { display: none; }
+  #resting-banner { flex-wrap: nowrap; color: var(--ink-soft); }
   #resting-banner .link-button { flex: none; }
   #rank-rows { border-top: 1px solid var(--line); }
   #rank-rows .list-row-main { padding: 9px 0; }
-  #rank-rows .row-item { flex-direction: row; align-items: center; gap: 2px 6px; flex-wrap: wrap; }
-  #rank-rows .item-name { width: 100%; }
+  .row-item { gap: 2px 6px; }
+  .row-item .item-meta { width: auto; }
   #rank-rows .item-meta { color: var(--ink-soft); font-size: 11px; }
+  .row-item .row-sales { width: 100%; font-size: 11px; }
+  /* 물건 설명은 위에 넓게, 마지막 줄만 판매가 칸 옆에 둔다. */
+  .sale-editor-row.is-part { gap: 6px; align-items: flex-end; padding: 8px 0; }
+  .sale-editor-row.is-part label { flex-basis: 150px; gap: 1px 6px; align-items: end; grid-template: "info info info" auto "beside input unit" auto / minmax(0, 1fr) auto auto; }
+  .sale-editor-row.is-part .sale-editor-input { width: 84px; }
+  .sale-editor-row.is-part em { line-height: 40px; }
+  .sale-editor-row.is-part .link-button { flex: 1 0 100%; min-height: 32px; }
 
   .list-row-main, #waiting-rows .list-row-main, #package-rows .list-row-main { grid-template-columns: 32px minmax(0, 1fr) auto 10px; gap: 4px 6px; }
   .row-item { grid-column: 2; grid-row: 1; }
@@ -575,6 +672,7 @@ details.sale-item[open] { padding-bottom: 10px; }
   .has-tag > .row-chevron { grid-row: 2; }
   .has-tag > .row-figures { grid-column: 1 / -1; grid-row: 3; }
   .row-detail { margin-left: 0; }
+  .row-detail dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
 
   .filter-row { grid-template-columns: minmax(0, 1fr); }
   .major-row { flex-direction: column; }
@@ -622,4 +720,7 @@ details.sale-item[open] { padding-bottom: 10px; }
   .row-figure b { font-size: 12px; }
   .has-tag > .row-won { grid-column: 1 / -1; grid-row: 3; }
   .has-tag > .row-figures { grid-row: 4; }
+}
+@media (max-width: 340px) {
+  .sale-editor-row.is-part label { grid-template: "info info info" auto "beside beside beside" auto ". input unit" auto / minmax(0, 1fr) auto auto; }
 }
