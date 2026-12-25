@@ -35,9 +35,14 @@ const REFERENCE_CATEGORY = '마일리지 구매 참고';
 const EVIDENCE_STALE_DAYS = 14;
 // 3개월 체결이 이보다 적거나 매물이 3건 미만이면 '거래 적음'을 붙인다. 순위에서 빼지는 않는다.
 const LOW_SALE_COUNT = 200;
+const SALE_COUNT_FRESH_DAYS = 30;
 const LOW_LISTING_COUNT = 3;
 // 이 건수 이하의 매물이 유일한 근거이면 순위를 매기지 않는다.
 const THIN_LISTING_COUNT = 2;
+// 시세 탭은 3개월 판매를 500건까지만 보여 준다. 500 이면 '500건 이상'으로 적는다.
+const SALE_COUNT_CAP = 500;
+// 마지막으로 팔린 값이 계산에 쓴 값보다 이 비율 넘게 낮으면 눈에 띄게 적는다. 순위와 계산값은 그대로 둔다.
+const LAST_SALE_DROP_RATE = .2;
 const DEFAULT_SETTINGS = {
   baseMpRate: 6990,
   discountRate: 6,
@@ -150,7 +155,15 @@ const state = {
   // 순위 줄을 눌러 펼친 근거. 시트가 30초마다 다시 그려도 펼친 줄이 닫히지 않게 여기 둔다.
   expandedRowKeys: new Set(),
   rankListAll: false,
+  // 순위 목록에서 볼 종류(all·single·package). 순위 번호는 늘 전체 순위다.
+  rankKind: 'all',
   waitingListAll: false,
+  // 게임 메소마켓에 나온 1억 메소 값(메이플포인트). 날마다 바뀌므로 저장하지 않는다.
+  mesoMarketPoint: 0,
+  // 적어 놓고 아직 '적용'을 누르지 않은 판매가. 목록을 다시 그려도 지워지지 않게 여기 둔다.
+  priceDrafts: new Map(),
+  keptRowKey: '',
+  typedAt: 0,
   settings: { ...DEFAULT_SETTINGS }
 };
 
@@ -160,6 +173,12 @@ const won = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 });
 
 // 내용이 같으면 다시 쓰지 않는다. 시트 갱신이 30초마다 그려도 입력 칸과 펼친 항목이 유지된다.
 const paintedHtml = new WeakMap();
+// 같은 글을 다시 넣으면 읽기 프로그램이 그때마다 또 읽는다.
+function setText(selector, text) {
+  const element = $(selector);
+  if (element.textContent !== text) element.textContent = text;
+}
+
 function setHtml(element, html) {
   if (!element || paintedHtml.get(element) === html) return;
   element.innerHTML = html;
@@ -192,6 +211,11 @@ function formatDate(value, longDate = false) {
   );
   const day = longDate ? `${Number(parts.month)}월 ${Number(parts.day)}일` : `${parts.month}.${parts.day}`;
   return `${day} ${parts.hour}:${parts.minute}`;
+}
+
+// '12월 21일'처럼 날만 적는다.
+function formatDayWords(value) {
+  return formatDate(value, true).split(' ').slice(0, 2).join(' ');
 }
 
 function formatMeso(value) {
@@ -366,7 +390,8 @@ async function refreshSheetMarketRows() {
   state.sheetRefreshPending = true;
   try {
     const result = await loadSheetMarketRows();
-    if (!result.ok) return;
+    // 판매가를 적는 중이면 다음 번에 반영한다.
+    if (!result.ok || isEditingPrice()) return;
     state.sheetAuctionRows = mergeSheetMarketRows(result.rows);
     setSyncState(
       'ready',
@@ -629,7 +654,7 @@ function lowLiquidityNote(price) {
   const fewListings = listings > 0 && listings < LOW_LISTING_COUNT;
   if (!fewSales && !fewListings) return '';
   const parts = [];
-  if (sales > 0) parts.push(`최근 3개월 체결 ${nf.format(sales)}건`);
+  if (sales > 0) parts.push(`최근 3개월 ${nf.format(sales)}건 팔림`);
   if (listings > 0) parts.push(`매물 ${nf.format(listings)}건`);
   return `${parts.join(', ')}. 한 번에 여러 개를 팔기 어렵습니다.`;
 }
@@ -638,6 +663,157 @@ function renderLiquidityPill(item) {
   if (componentList(item.components).length) return '';
   const note = lowLiquidityNote(item.listingPrice);
   return note ? `<span class="market-warning-pill" title="${escapeAttribute(note)}">거래 적음</span>` : '';
+}
+
+// ── 매물과 팔린 기록 ────────────────────────────────────────────────
+// 경매장에서 조사한 그대로 보여 준다. 내가 고친 판매가나 시트 보정 값은 섞지 않는다.
+let saleRecordSource = null;
+let saleRecordIndex = null;
+
+function saleRecordFor(target) {
+  if (saleRecordSource !== state.auctionRows) {
+    const byId = new Map();
+    const byName = new Map();
+    state.auctionRows.forEach(row => {
+      if (row.itemId != null) byId.set(String(row.itemId), row);
+      [row.itemName, row.name, row.query, ...(row.aliases || [])].filter(Boolean)
+        .forEach(name => byName.set(normalizeKey(name), row));
+    });
+    saleRecordSource = state.auctionRows;
+    saleRecordIndex = { byId, byName };
+  }
+  const row = priceRowFor(target, saleRecordIndex.byId, saleRecordIndex.byName);
+  if (!row) return null;
+  const listingAt = row.updatedAt || row.collectedAt || null;
+  const listingCount = row.status === 'no_listing' ? 0
+    : row.status !== 'uncaptured' && Number(row.listingLowestMeso) > 0 && Number(row.resultCount) > 0
+      ? Number(row.resultCount) : null;
+  // 조회했는데 0건인 것과 아직 조회하지 않은 것은 다르다. 앞은 0, 뒤는 null.
+  const saleAt = row.marketHistoryCollectedAt || null;
+  const saleCount = !saleAt ? null
+    : row.marketHistoryStatus === 'no_sales' ? 0
+      : Number(row.marketHistorySaleCount) > 0 ? Number(row.marketHistorySaleCount) : null;
+  return {
+    listingMeso: listingCount === null ? 0 : roundMeso(row.listingLowestMeso),
+    marketMeso: roundMeso(row.marketPriceMeso || row.marketHistoryMaxMeso || row.marketHistoryObservedMaxMeso || row.marketHistoryMeso),
+    listingCount, listingAt, listingStale: isEvidenceStale(listingAt),
+    saleCount, saleAt, saleStale: isEvidenceStale(saleAt),
+    lastSaleMeso: roundMeso(row.marketPriceFrom?.latestMeso),
+    lastSaleDate: row.marketPriceFrom?.latestDate || ''
+  };
+}
+
+// 오래된 기록은 언제 조사한 것인지 붙인다. 위에 적힌 가격 기준일로 읽히면 안 된다.
+function surveyDay(stale, at) {
+  return stale && at ? `${formatDayWords(at)} 조사` : '';
+}
+
+function surveyedOn(stale, at) {
+  const day = surveyDay(stale, at);
+  return day ? ` (${day})` : '';
+}
+
+function soldCountWords(count) {
+  return count >= SALE_COUNT_CAP ? `${nf.format(SALE_COUNT_CAP)}건 이상` : `${nf.format(count)}건`;
+}
+
+function saleCountText(record) {
+  if (!record || record.saleCount === null) return '팔린 기록 확인 전';
+  if (record.saleCount === 0) return `3개월 동안 안 팔림${surveyedOn(record.saleStale, record.saleAt)}`;
+  return `3개월 ${soldCountWords(record.saleCount)} 팔림${surveyedOn(record.saleStale, record.saleAt)}`;
+}
+
+function listingCountText(record) {
+  if (!record || record.listingCount === null) return '';
+  const text = record.listingCount === 0 ? '매물 없음' : `매물 ${nf.format(record.listingCount)}건`;
+  return `${text}${surveyedOn(record.listingStale, record.listingAt)}`;
+}
+
+// 마지막으로 팔린 값이 계산에 쓴 값보다 얼마나 낮은지. 내가 고친 값과는 견주지 않는다(다른 경매장일 수 있다).
+function lastSaleDrop(record, usedMeso, name) {
+  if (!record || !(record.lastSaleMeso > 0) || !(Number(usedMeso) > 0) || hasLocalPrice(name)) return 0;
+  const drop = 1 - record.lastSaleMeso / Number(usedMeso);
+  return drop > LAST_SALE_DROP_RATE ? drop : 0;
+}
+
+// 패키지에 든 물건을 비싼 순서로 늘어놓는다. share 는 판매가 합계에서 차지하는 몫이다.
+function packageParts(item) {
+  const parts = (item.listingPrice?.components || []).map(({ component, price }) => ({
+    component, price, meso: (price.source === 'seed' ? 0 : Number(price.meso) || 0) * component.quantity
+  }));
+  const total = parts.reduce((sum, part) => sum + part.meso, 0);
+  return parts
+    .map(part => ({ ...part, share: total > 0 ? part.meso / total : 0 }))
+    .sort((a, b) => b.meso - a.meso);
+}
+
+// 여러 물건이 든 패키지에서 가장 비싼 물건. 단품과 한 가지를 묶은 상품은 null.
+function topPart(item) {
+  const parts = packageParts(item);
+  return parts.length > 1 && parts[0].meso > 0 ? parts[0] : null;
+}
+
+function shareText(share) {
+  return share >= .005 ? `${Math.round(share * 100)}%` : share > 0 ? '1% 미만' : '';
+}
+
+// 단품은 자기 기록, 한 가지를 묶은 상품은 그 물건, 패키지는 가장 비싼 물건의 기록.
+function mainSaleRecord(item) {
+  const parts = packageParts(item);
+  return saleRecordFor(parts.length ? parts[0].component : item);
+}
+
+// 3개월에 200건 이상 팔린 단품이면 그것을 조사한 시각, 아니면 null.
+function oftenSoldAt(item) {
+  if (isPackageItem(item) || packageParts(item).length > 1) return null;
+  const record = mainSaleRecord(item);
+  const at = Number(record?.saleCount) >= LOW_SALE_COUNT ? windowBound(record.saleAt) : null;
+  return Number.isFinite(at) ? at : null;
+}
+
+// 자주 팔리는 단품. 3개월 건수라 조사한 지 한 달이 넘으면 지금도 그렇다고 말할 수 없어 뺀다.
+function isOftenSold(item, now = Date.now()) {
+  const at = oftenSoldAt(item);
+  return at !== null && now - at <= SALE_COUNT_FRESH_DAYS * 86400000;
+}
+
+// 자주 팔리는 단품 가운데 가장 싼 것. 한 달 안에 조사한 것이 없으면 마지막으로 조사한 날부터 거꾸로 한 달을 본다.
+function cheapestOftenSold(rankedRows) {
+  const rows = rankedRows.filter(item => isBestCandidate(item) && oftenSoldAt(item) !== null);
+  const newest = Math.max(...rows.map(oftenSoldAt));
+  return rows.find(item => isOftenSold(item)) || rows.find(item => isOftenSold(item, newest)) || null;
+}
+
+function renderSaleNote(item) {
+  const parts = packageParts(item);
+  if (parts.length > 1 && !(parts[0].meso > 0)) return '';
+  const prefix = parts.length > 1 ? '가장 비싼 물건 ' : '';
+  return `<span class="row-sales${isOftenSold(item) ? ' is-often' : ''}">${prefix}${saleCountText(mainSaleRecord(item))}</span>`;
+}
+
+// ── 메소마켓 ───────────────────────────────────────────────────────
+// 메소마켓은 메이플포인트로 산다. 파워 엘릭서 패키지는 30,000캐시에 메이플포인트 30,000 을 주므로
+// (공식 캐시샵 공지 212/387, 2023-06-15) 1포인트를 1캐시로 보고 상품권 할인을 똑같이 넣는다.
+// 크레딧 1점 값을 모르면 토글을 켜도 계산에 들어가지 않는다. 그때는 '포함'이라고 적지 않는다.
+const creditCounted = () => state.useCredit && Number(state.creditRate?.rate) > 0;
+
+// '크레딧 반영'을 켜면 파워 엘릭서를 살 때 쌓이는 5%도 캐시템과 똑같이 넣는다. 한쪽만 넣으면 비교가 기운다.
+function mesoMarketWon() {
+  const point = Number(state.mesoMarketPoint || 0);
+  if (!(point > 0)) return 0;
+  const feeKeep = 1 - Number(state.settings.ahFeeRate || 0) / 100;
+  const creditMeso = state.useCredit
+    ? point * state.creditShop.earnRate * Number(state.creditRate?.rate || 0) * feeKeep : 0;
+  return point * (1 - Number(state.settings.discountRate || 0) / 100) / (1 + creditMeso / 100000000);
+}
+
+function renderMesoMarket(rankedRows) {
+  const market = mesoMarketWon();
+  $('#meso-market').classList.toggle('is-filled', market > 0);
+  setText('#meso-market-won', market > 0 ? formatWon(market) : '');
+  setText('#meso-market-count', market > 0
+    ? `${creditCounted() ? '크레딧 포함 · ' : ''}이보다 싼 상품 ${nf.format(rankedRows.filter(item => item.listingEfficiency < market).length)}개`
+    : '게임 메소마켓에 나온 값을 넣으면 캐시템과 비교합니다.');
 }
 
 function renderEvidencePill(item) {
@@ -955,8 +1131,8 @@ function isMarketHistoryPending(status) {
 }
 
 function marketHistoryStatusLabel(status) {
-  if (status === 'no_sales') return '시세 탭 체결 없음';
-  if (status === 'listing_unconfirmed') return '현재가 체결 확인 안 됨';
+  if (status === 'no_sales') return '시세 탭에 팔린 기록 없음';
+  if (status === 'listing_unconfirmed') return '지금 값에 팔린 기록 확인 전';
   return '';
 }
 
@@ -1372,8 +1548,19 @@ function stableDisplayRows(rows) {
 // 목록을 다시 그리면 누른 버튼이 새 버튼으로 바뀌어 키보드 위치가 사라진다. 같은 상품의 같은 버튼으로 돌려놓는다.
 const FOCUS_KEYS = [
   'data-row-toggle', 'data-sale-price-name', 'data-sale-price-save', 'data-sale-price-reset',
-  'data-component-toggle', 'data-major-filter', 'data-job-group-filter'
+  'data-component-toggle', 'data-major-filter', 'data-job-group-filter', 'data-open-rank'
 ];
+
+const rowKeyOf = element => element.closest('.list-row')?.querySelector('button[data-row-toggle]')?.dataset.rowToggle;
+const listRowOf = (box, key) => [...(box?.querySelectorAll('.list-row') || [])].find(row => rowKeyOf(row) === key);
+
+// 판매가를 적거나 단추를 누르는 중인지. 이때 목록을 다시 그리면 방금 친 소수점이 사라지고 누른 단추가 헛돈다.
+// 적다 만 채 1분이 지나면 적는 중으로 보지 않는다. 적어 둔 값은 다시 그려도 남는다.
+function isEditingPrice() {
+  const input = document.activeElement?.closest('.sale-editor-input');
+  return Boolean(input && Date.now() - state.typedAt < 60000 && state.priceDrafts.has(normalizeKey(input.dataset.salePriceName)))
+    || Boolean(document.querySelector('.sale-editor button:active'));
+}
 
 function rememberFocus() {
   const active = document.activeElement;
@@ -1381,14 +1568,41 @@ function rememberFocus() {
   if (!key) return () => {};
   const value = active.getAttribute(key);
   const boxId = active.closest('[id]')?.id;
+  const rowKey = rowKeyOf(active);
+  // 같은 물건이 든 패키지를 여럿 펼쳐 두었으면 고치던 패키지 쪽으로 돌아간다.
+  const same = name => {
+    const box = (boxId && document.getElementById(boxId)) || document;
+    return [...((rowKey && listRowOf(box, rowKey)) || box).querySelectorAll(`[${name}]`)]
+      .filter(element => element.getAttribute(name) === value);
+  };
+  const order = same(key).indexOf(active);
   return () => {
     if (document.contains(active)) return;
-    const root = (boxId && document.getElementById(boxId)) || document;
-    const find = name => [...root.querySelectorAll(`[${name}]`)].find(element => element.getAttribute(name) === value);
+    const find = name => same(name)[order] || same(name)[0];
     // '원래 값으로'는 누르면 사라지므로 같은 줄의 '적용'으로 간다.
     const target = find(key) || (key === 'data-sale-price-reset' ? find('data-sale-price-save') : null);
     target?.focus({ preventScroll: true });
+    // 숫자 칸은 새로 그려지면 커서가 맨 앞으로 간다. 이어서 적을 수 있게 끝으로 옮긴다.
+    if (target?.matches('.sale-editor-input')) {
+      const typed = target.value;
+      target.value = '';
+      target.value = typed;
+    }
   };
+}
+
+// 적던 판매가를 다시 넣는다. 값을 HTML 에 넣으면 한 글자마다 목록이 통째로 다시 그려지므로 그린 뒤에 채운다.
+function applyPriceDrafts() {
+  document.querySelectorAll('.sale-editor-input').forEach(input => {
+    // 칸을 비우고 '적용'을 누르면 원래 값으로 돌아간다. 목록이 그대로여도 칸에는 그 값을 다시 적는다.
+    const value = state.priceDrafts.get(normalizeKey(input.dataset.salePriceName)) ?? input.defaultValue;
+    if (input.value !== value) input.value = value;
+    markTypedPrice(input);
+  });
+}
+
+function markTypedPrice(input) {
+  input.closest('.sale-editor-row')?.classList.toggle('is-typed', input.value !== input.defaultValue);
 }
 
 function render() {
@@ -1436,8 +1650,8 @@ function render() {
   const credit = state.creditRate || { rate: 0, name: '' };
   $('#credit-rate').textContent = credit.rate > 0 ? `${nf.format(Math.round(credit.rate / 100) * 100)}메소` : '-';
   $('#credit-basis').textContent = credit.rate > 0
-    ? `크레딧샵의 ${credit.name} 기준입니다. `
-    : '크레딧샵 상품의 경매장 가격을 아직 확인하지 못했습니다. ';
+    ? `크레딧샵의 ${credit.name} 기준입니다. 넥슨캐시 결제액의 5%가 쌓입니다. 켜면 쌓이는 크레딧 값까지 순위에 넣습니다.`
+    : '넥슨캐시 결제액의 5%가 쌓입니다. 크레딧샵 상품의 최근 경매장 가격이 없어 지금은 켜도 순위가 그대로입니다.';
   renderStepSummaries(credit);
   $('#row-count').textContent = referenceCount ? `${saleRows.length}개 + 참고 ${referenceCount}개` : `${saleRows.length}개`;
   // 요약의 '최고 효율'은 지금 살 수 있는 상품만 본다. 휴지기 참고 순위는 넣지 않는다.
@@ -1446,6 +1660,7 @@ function render() {
   // 순위 탭은 상세 탭의 검색·분류와 무관하게 전체 순위를 보여 준다. kirakiSnapshot 과 같은 줄이다.
   const rankedRows = globalSaleRows.filter(item => rankByKey.has(rowIdentity(item)));
   renderConclusion(rankedRows, rankByKey);
+  renderMesoMarket(rankedRows);
   renderRankList(rankedRows, rankByKey, rankChanges);
   renderWaitingPanel(globalSaleRows, rankByKey, rankChanges);
   renderNotices();
@@ -1453,6 +1668,7 @@ function render() {
   renderTable(pageRows, rankByKey, rankChanges);
   renderPagination(rows.length, pageStart, pageEnd, totalPages);
   drawPriceCharts();
+  applyPriceDrafts();
   restoreFocus();
 }
 
@@ -1464,12 +1680,12 @@ function renderStepSummaries(credit) {
   const { discountRate, ahFeeRate } = state.settings;
   const discount = Number(discountRate || 0);
   const cash = discount ? `상품권 ${discount}% 할인` : '상품권 할인 없음';
-  $('#settings-summary').textContent = `${cash} · 수수료 ${Number(ahFeeRate || 0)}%${state.useCredit ? ' · 크레딧 포함' : ''}`;
+  $('#settings-summary').textContent = `${cash} · 수수료 ${Number(ahFeeRate || 0)}%${creditCounted() ? ' · 크레딧 포함' : ''}`;
   $('#discount-note').textContent = discount
     ? `상품권을 ${discount}% 싸게 사서 넥슨캐시로 바꾼다고 보고 계산합니다. 할인 없이 충전한다면 '없음'을 고르세요.`
     : '할인 없이 충전한 값으로 계산합니다.';
   $('#step-cash').textContent = cash;
-  $('#step-fee').textContent = `수수료 ${Number(ahFeeRate || 0)}%${Number(ahFeeRate) === 3 ? ' MVP' : ' 일반'}`;
+  $('#step-fee').textContent = `수수료 ${Number(ahFeeRate || 0)}%${Number(ahFeeRate) === 3 ? ' MVP 실버부터' : ' 일반'}`;
   document.querySelectorAll('button[data-discount]').forEach(button => {
     button.classList.toggle('is-active', Number(button.dataset.discount) === Number(discountRate || 0));
   });
@@ -1479,10 +1695,11 @@ function renderStepSummaries(credit) {
   $('#step-mileage').textContent = state.useMileage && mileageUsable() ? '30% 깎아 사기' : '사용 안 함';
   $('#step-credit').textContent = credit.rate > 0
     ? `1점 ${nf.format(Math.round(credit.rate / 100) * 100)}메소 · ${state.useCredit ? '순위에 반영' : '순위 제외'}`
-    : state.useCredit ? '순위에 반영' : '순위 제외';
+    : '순위 제외';
 }
 
-// 큰 결론. 1등 상품과 값을 먼저 보이고 2·3위는 작게 붙인다.
+// 큰 결론. 가장 싼 상품과, 자주 팔리는 단품 중 가장 싼 상품을 나란히 둔다.
+// 1위는 대개 패키지라 싸지만 잘 안 팔릴 수 있다. 둘을 같이 봐야 고를 수 있다.
 function renderConclusion(rankedRows, rankByKey) {
   const best = rankedRows.find(isBestCandidate);
   if (!best) {
@@ -1495,25 +1712,39 @@ function renderConclusion(rankedRows, rankByKey) {
     return;
   }
   const bestRank = rankByKey.get(rowIdentity(best));
-  const others = rankedRows.filter(item => item !== best).slice(0, 2);
+  const often = cheapestOftenSold(rankedRows);
   setHtml($('#conclusion'), `
     <article class="verdict">
       <span class="verdict-label">지금 1억 메소를 가장 싸게 얻는 상품</span>
       <strong class="verdict-name">${escapeHtml(best.name)}</strong>
       <span class="verdict-cost"><strong class="verdict-won">${formatWon(best.listingEfficiency)}</strong> <small>1억 메소당</small></span>
       <span class="verdict-meta">내는 돈 ${formatWon(best.amounts.actualCashCost)} → 팔리면 받는 메소 ${formatMeso(best.amounts.netMeso)}${bestRank > 1 ? ` · 전체 ${bestRank}위` : ''}</span>
+      <span class="verdict-sales">${renderVerdictSales(best)}</span>
       <span class="item-badges">${renderLocalPill(best)}${renderEvidencePill(best)}${renderLiquidityPill(best)}</span>
     </article>
-    ${others.map(item => `
-      <article class="runner-up">
-        <span class="runner-rank">${rankByKey.get(rowIdentity(item))}위</span>
-        <strong>${formatWon(item.listingEfficiency)}</strong>
-        <span class="runner-name">${escapeHtml(item.name)}</span>
-        <span class="runner-meta">${formatWon(item.amounts.actualCashCost)} → ${formatMeso(item.amounts.netMeso)}</span>
-        <span class="item-badges">${renderWaitingPill(item)}${renderLocalPill(item)}${renderEvidencePill(item)}${renderLiquidityPill(item)}</span>
-      </article>
-    `).join('')}
+    ${often && often !== best ? renderOftenCard(often) : ''}
   `);
+}
+
+function renderVerdictSales(item) {
+  const top = topPart(item);
+  const count = saleCountText(mainSaleRecord(item));
+  if (!top) return count;
+  const piece = `${escapeHtml(componentDisplayName(top.component))}${top.component.quantity > 1 ? '가' : ' 한 개가'}`;
+  return `${piece} 값의 ${shareText(top.share)} · ${count}`;
+}
+
+function renderOftenCard(item) {
+  return `
+    <button class="often" type="button" data-open-rank="${escapeAttribute(rowIdentity(item))}">
+      <span class="often-label">3개월에 ${LOW_SALE_COUNT}건 이상 팔린 단품 중 가장 싼 것</span>
+      <strong class="often-won">${formatWon(item.listingEfficiency)}</strong>
+      <small class="often-unit">1억 메소당</small>
+      <span class="often-item">
+        <b class="often-name">${escapeHtml(item.name)}</b>
+        <span class="often-meta">${saleCountText(mainSaleRecord(item))}</span>
+      </span>
+    </button>`;
 }
 
 // 재판매 대기까지 순위에 넣어 보면 지금 못 사는 상품이 위로 온다. 살 수 없다는 것을 바로 보여 준다.
@@ -1536,14 +1767,65 @@ function hasCreditValue(item) {
     && item.creditEfficiency < item.listingEfficiency;
 }
 
+const RANK_KINDS = Object.freeze({
+  all: { label: '전체', test: () => true },
+  single: { label: '단품', test: item => !isPackageItem(item) },
+  package: { label: '패키지', test: item => isPackageItem(item) }
+});
+
 function renderRankList(rankedRows, rankByKey, rankChanges) {
-  const visible = state.rankListAll ? rankedRows : rankedRows.slice(0, RANK_LIST_LIMIT);
+  const kind = RANK_KINDS[state.rankKind] || RANK_KINDS.all;
+  const rows = rankedRows.filter(kind.test);
+  // 판매가를 고친 줄이 상위 10개 밖으로 밀려나면 목록을 다 펼쳐 그 줄을 계속 보여 준다.
+  if (state.keptRowKey && rows.findIndex(item => rowIdentity(item) === state.keptRowKey) >= RANK_LIST_LIMIT) state.rankListAll = true;
+  const visible = state.rankListAll ? rows : rows.slice(0, RANK_LIST_LIMIT);
+  // 메소마켓보다 비싸지는 자리에 줄을 하나 긋는다.
+  const market = mesoMarketWon();
+  const cut = market > 0 ? visible.findIndex(item => item.listingEfficiency > market) : -1;
   setHtml($('#rank-rows'), visible.length
-    ? visible.map(item => renderListRow(item, rankByKey, rankChanges)).join('')
+    ? visible.map((item, index) => `${index === cut
+      ? `<li class="market-line"><b>메소마켓 ${formatWon(market)}</b> 여기부터는 메소마켓이 더 쌉니다</li>` : ''}${
+      renderListRow(item, rankByKey, rankChanges)}`).join('')
     : '<li class="empty">표시할 항목이 없습니다.</li>');
   const more = $('#rank-more');
-  more.hidden = rankedRows.length <= RANK_LIST_LIMIT;
-  more.textContent = state.rankListAll ? '상위 10개만 보기' : `전체 ${rankedRows.length}개 보기`;
+  more.hidden = rows.length <= RANK_LIST_LIMIT;
+  more.textContent = state.rankListAll ? '상위 10개만 보기' : `${kind.label} ${rows.length}개 보기`;
+  document.querySelectorAll('button[data-rank-kind]').forEach(button => {
+    const { label, test } = RANK_KINDS[button.dataset.rankKind];
+    button.innerHTML = `${label} <em>${nf.format(rankedRows.filter(test).length)}</em>`;
+    button.setAttribute('aria-pressed', String(button.dataset.rankKind === state.rankKind));
+  });
+  $('#rank-kind-note').hidden = state.rankKind === 'all';
+}
+
+// 결론 카드를 누르면 단품 목록에서 그 상품을 펼쳐 보여 준다.
+function openRankRow(key) {
+  state.rankKind = 'single';
+  state.rankListAll = true;
+  state.expandedRowKeys.add(key);
+  render();
+  const button = [...document.querySelectorAll('#rank-rows button[data-row-toggle]')].find(row => row.dataset.rowToggle === key);
+  if (!button) return;
+  button.focus({ preventScroll: true });
+  button.scrollIntoView({ block: 'start' });
+}
+
+// 판매가를 고치면 순위와 물건 차례가 바뀌어 보던 칸이 화면 밖으로 나간다. 고친 칸을 보던 자리에 붙잡아 둔다.
+function keepEditorInPlace(element, change) {
+  const box = element.closest('.row-list, #item-rows');
+  const key = rowKeyOf(element);
+  const edited = element.closest('.sale-editor-row')?.querySelector('.sale-editor-input');
+  // 상세 탭은 줄 차례가 그대로라 같은 이름의 칸 가운데 몇 번째인지로 찾는다.
+  const editors = () => [...((key ? listRowOf(box, key) : box)?.querySelectorAll('.sale-editor-input') || [])]
+    .filter(input => input.dataset.salePriceName === edited?.dataset.salePriceName);
+  const order = editors().indexOf(edited);
+  const editorTop = () => editors()[order]?.getBoundingClientRect().top;
+  const before = editorTop();
+  if (box?.id === 'rank-rows') state.keptRowKey = key;
+  change();
+  state.keptRowKey = '';
+  const after = editorTop();
+  if (before !== undefined && after !== undefined) window.scrollBy({ top: after - before, behavior: 'instant' });
 }
 
 function renderWaitingPanel(saleRows, rankByKey, rankChanges) {
@@ -1567,7 +1849,7 @@ function renderWaitingPanel(saleRows, rankByKey, rankChanges) {
 const EVIDENCE_SENTENCE = Object.freeze({
   official: '공지에 넥슨캐시로 사면 교환할 수 있다고 적혀 있습니다.',
   ingame: '캐시샵 구매 화면에서 교환할 수 있다고 확인했습니다.',
-  creditShop: '크레딧샵에서 산 것은 교환이 공식이고, 넥슨캐시로 산 것은 체결로 확인했습니다.',
+  creditShop: '크레딧샵에서 산 것은 교환이 공식이고, 넥슨캐시로 산 것은 경매장에서 팔린 기록으로 확인했습니다.',
   observed: '공식 문구는 없고 경매장에서 팔리고 있습니다.'
 });
 
@@ -1586,7 +1868,7 @@ function renderListRow(item, rankByKey, rankChanges) {
   const expanded = state.expandedRowKeys.has(key);
   const noValue = !Number.isFinite(item.listingEfficiency);
   const old = usesOldPrice(item);
-  const unit = old ? OLD_PRICE_NOTE : state.useCredit ? '크레딧 포함 1억당' : '1억 메소당';
+  const unit = old ? OLD_PRICE_NOTE : creditCounted() ? '크레딧 포함 1억당' : '1억 메소당';
   const rowClass = ['list-row', rankNumber && rankNumber <= 3 ? `top-rank rank-${rankNumber}` : ''].filter(Boolean).join(' ');
   const badge = renderRankBadge(item, rankNumber, rankChanges.get(key) || 0, saleInfo);
   // 순위 숫자 대신 표시가 붙는 줄. 폰에서 표시를 한 줄 위로 올린다(:has() 를 못 쓰는 브라우저도 같게).
@@ -1599,6 +1881,7 @@ function renderListRow(item, rankByKey, rankChanges) {
           <span class="item-name">${escapeHtml(item.name)}</span>
           <span class="item-meta">${escapeHtml(item.category || '캐시 아이템')}${saleMetaText(item, saleInfo)}</span>
           <span class="item-badges">${renderItemBadges(item)}</span>
+          ${renderSaleNote(item)}
         </span>
         <span class="row-figures">
           <span class="row-figure"><small>내는 돈</small> <b>${formatWon(item.amounts.actualCashCost)}</b></span>
@@ -1618,27 +1901,42 @@ function renderListRow(item, rankByKey, rankChanges) {
 function renderRowDetail(item) {
   const price = item.listingPrice || {};
   const breakdown = componentBreakdown(item);
-  const facts = [['계산에 쓴 판매가', formatMeso(price.meso)]];
+  const facts = [[breakdown ? '판매가 합계' : '계산에 쓴 판매가', formatMeso(price.meso)]];
   if (hasCreditValue(item)) facts.push(['크레딧까지 치면', formatWon(item.creditEfficiency)]);
-  if (breakdown) {
-    facts.push(['구성품', breakdown.label]);
-  } else {
-    if (Number(price.listingMeso) > 0) {
-      facts.push(['현재 매물', `${formatMeso(price.listingMeso)}${price.listingCount ? ` · ${nf.format(price.listingCount)}건` : ''}`]);
+  let lastSaleNote = '';
+  if (!breakdown) {
+    const record = saleRecordFor(item);
+    // 내가 고친 값은 '계산에 쓴 판매가'에만 적는다. 매물·시세는 경매장에서 조사한 값이다.
+    const edited = hasLocalPrice(item.name);
+    const listing = price.source === 'seed' ? 0 : Number(edited ? record?.listingMeso : price.listingMeso) || 0;
+    const market = Number(edited ? record?.marketMeso : price.marketHistoryMeso) || 0;
+    const gap = listing > 0 && market > 0 ? Math.round(Math.abs(listing - market) / listing * 100) : 0;
+    if (listing > 0) {
+      facts.push(['매물 최저가', `${formatMeso(listing)}${record?.listingCount ? ` · ${nf.format(record.listingCount)}건` : ''}`,
+        surveyDay(record?.listingStale, record?.listingAt)]);
     }
-    if (Number(price.marketHistoryMeso) > 0) facts.push(['시세', formatMeso(price.marketHistoryMeso)]);
-    if (Math.round(Number(price.marketGapRate || 0)) > 0) facts.push(['매물과 시세 차이', `${Math.round(price.marketGapRate)}%`]);
-    if (Number(price.saleCount) > 0) facts.push(['3개월 체결', `${nf.format(price.saleCount)}건`]);
+    if (market > 0) facts.push(['시세', formatMeso(market)]);
+    if (gap > 0) facts.push(['매물과 시세 차이', `${gap}%`]);
+    if (record && record.saleCount !== null) {
+      facts.push(['3개월 팔린 기록', soldCountWords(record.saleCount), surveyDay(record.saleStale, record.saleAt)]);
+    }
+    if (record && record.lastSaleMeso > 0) {
+      facts.push(['마지막으로 팔린 값', `${formatDayWords(record.lastSaleDate)} ${formatMeso(record.lastSaleMeso)}`]);
+    }
+    const drop = lastSaleDrop(record, price.meso, item.name);
+    if (drop) lastSaleNote = `마지막으로 팔린 값이 계산에 쓴 값보다 ${Math.round(drop * 100)}% 낮습니다.`;
   }
   const level = exchangeEvidenceLevel(item);
   const notes = [
+    breakdown ? packageSentence(item, breakdown) : '',
     level ? EVIDENCE_SENTENCE[level] : '',
-    breakdown ? '' : lowLiquidityNote(price)
+    !breakdown && lowLiquidityNote(price) ? '거래가 적어 한 번에 여러 개를 팔기 어렵습니다.' : ''
   ].filter(Boolean);
   return `
     <div class="row-detail">
       ${renderPriceChart(item)}
-      <dl>${facts.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl>
+      <dl>${facts.map(([label, value, day]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}${day ? `<small>${escapeHtml(day)}</small>` : ''}</dd></div>`).join('')}</dl>
+      ${lastSaleNote ? `<p class="is-low">${lastSaleNote}</p>` : ''}
       ${notes.map(note => `<p>${escapeHtml(note)}</p>`).join('')}
       ${breakdown && breakdown.bonus.length
         ? `<p>따로 팔 수 없어 합계에서 뺐습니다: ${escapeHtml(breakdown.bonus.map(componentDisplayName).join(', '))}</p>`
@@ -1646,6 +1944,16 @@ function renderRowDetail(item) {
       ${renderSaleEditor(item, breakdown)}
     </div>
   `;
+}
+
+// '회전율 주의'가 무슨 뜻인지 펼친 줄에서 바로 읽히게 한다.
+function packageSentence(item, breakdown) {
+  const count = breakdown.tradable.reduce((sum, component) => sum + component.quantity, 0);
+  if (!count) return '';
+  const total = Number.isFinite(item.listingEfficiency) ? ` 전부 팔리면 수수료를 떼고 ${formatMeso(item.amounts.netMeso)}을 받습니다.` : '';
+  return breakdown.tradable.length > 1
+    ? `구성품 ${nf.format(count)}개를 하나씩 나눠 팝니다.${total}`
+    : count > 1 ? `같은 상품 ${nf.format(count)}개입니다.${total}` : '';
 }
 
 // ── 판매가 추이 그래프 ──────────────────────────────────────────────
@@ -1657,7 +1965,12 @@ function requestPriceHistory() {
   priceHistoryRequest = loadJson(DATA_PATHS.priceHistory, null)
     .then(doc => { state.priceHistory = normalizePriceHistory(doc); })
     .catch(() => { state.priceHistory = new Map(); })
-    .finally(() => render());
+    .finally(renderAfterEditing);
+}
+
+function renderAfterEditing() {
+  if (isEditingPrice()) setTimeout(renderAfterEditing, 1000);
+  else render();
 }
 
 // 필드 이름이 길든 짧든(d·l·m·s) fields 순서대로 읽는다.
@@ -1830,7 +2143,7 @@ function selectPricePoint(plot, index) {
   tip.innerHTML = `<b>${chartDate(point)}</b>
     <span class="pc-tip-sale">판매가 <strong>${formatMeso(point.sale)}</strong></span>
     <span><i class="pc-key-listing" aria-hidden="true"></i>매물 ${formatMeso(point.listing)}</span>
-    <span><i class="pc-key-market" aria-hidden="true"></i>체결 ${formatMeso(point.market)}</span>`;
+    <span><i class="pc-key-market" aria-hidden="true"></i>팔린 값 ${formatMeso(point.market)}</span>`;
   tip.hidden = false;
   // 고른 점과 안내선이 가려지지 않게 점 옆에 둔다. 오른쪽에 자리가 없으면 왼쪽.
   const right = point.x + 12;
@@ -1889,30 +2202,54 @@ function bindPriceChart(plot) {
   });
 }
 
-// 조사가 밀려도 각자 지금 본 값으로 계산할 수 있게 줄 안에서 판매가를 고친다. 패키지는 구성품별로 고친다.
+// 조사가 밀려도 각자 지금 본 값으로 계산할 수 있게 줄 안에서 판매가를 고친다.
+// 패키지는 비싼 물건부터, 그 물건의 매물과 팔린 기록을 옆에 두고 물건별로 고친다.
 function renderSaleEditor(item, breakdown) {
-  const targets = breakdown && breakdown.tradable.length ? breakdown.tradable : [{ name: item.name, quantity: 1 }];
-  const rows = targets.map(target => {
-    const price = breakdown ? breakdown.prices.get(normalizeKey(target.name)) : item.listingPrice;
-    const name = escapeAttribute(target.name);
-    const hint = !breakdown ? ''
-      : price?.source === 'pending'
-        ? `${Number(price.listingMeso) > 0 ? `매물 ${formatMeso(price.listingMeso)}, ` : ''}체결 확인 전이라 합계에서 뺐습니다`
-        : !(Number(price?.meso) > 0) ? '아직 가격이 없습니다' : '';
+  const parts = breakdown && breakdown.tradable.length ? packageParts(item) : [];
+  const targets = parts.length ? parts : [{ component: { name: item.name, quantity: 1 }, price: item.listingPrice, share: 0 }];
+  const top = topPart(item);
+  const rows = targets.map(part => {
+    const { component, price } = part;
+    const name = escapeAttribute(component.name);
     return `
-      <div class="sale-editor-row">
+      <div class="sale-editor-row${parts.length ? ' is-part' : ''}">
         <label>
-          <span>${breakdown ? `${escapeHtml(componentDisplayName(target))}${hint ? `<small class="sale-editor-hint">${hint}</small>` : ''}` : '내 판매가'}</span>
+          ${parts.length ? renderPartInfo(part, part.component === top?.component, Boolean(top)) : '<span>내 판매가</span>'}
           <input class="sale-editor-input" type="number" min="0" step="0.01" inputmode="decimal"
             value="${mesoToInputUnit(price?.meso) || ''}" data-sale-price-name="${name}"
             aria-label="${name} 판매가 (억 메소)">
           <em>억</em>
         </label>
         <button class="sale-editor-save" type="button" data-sale-price-save="${name}">적용</button>
-        ${hasLocalPrice(target.name) ? `<button class="link-button" type="button" data-sale-price-reset="${name}">원래 값으로</button>` : ''}
+        ${hasLocalPrice(component.name) ? `<button class="link-button" type="button" data-sale-price-reset="${name}">원래 값으로</button>` : ''}
       </div>`;
   }).join('');
   return `<div class="sale-editor">${rows}<small>고친 값은 이 브라우저에만 저장됩니다.</small></div>`;
+}
+
+function renderPartInfo({ component, price, share }, isTop, withShare) {
+  const record = saleRecordFor(component);
+  const hint = price?.source === 'pending'
+    ? `${Number(price.listingMeso) > 0 ? `매물 ${formatMeso(price.listingMeso)}, ` : ''}팔린 기록 확인 전이라 합계에서 뺐습니다`
+    : !(Number(price?.meso) > 0) ? '아직 가격이 없습니다' : '';
+  const counts = [listingCountText(record), saleCountText(record)].filter(Boolean).join(' · ');
+  const drop = lastSaleDrop(record, price?.meso, component.name);
+  const records = [`<small class="part-record">${counts}</small>`];
+  if (record && record.lastSaleMeso > 0) {
+    records.push(`<small class="part-record${drop ? ' is-low' : ''}">마지막으로 팔린 값 <span class="part-price">${
+      formatDayWords(record.lastSaleDate)} ${formatMeso(record.lastSaleMeso)}${drop ? ',' : ''}</span>${
+      drop ? ` <span class="part-drop">계산에 쓴 값보다 ${Math.round(drop * 100)}% 낮음</span>` : ''}</small>`);
+  }
+  // 마지막 줄은 폰에서 판매가 칸과 나란히 선다. 구성품이 많아도 펼친 줄이 덜 길어진다.
+  const beside = records.pop();
+  return `<span class="part-info">
+      ${isTop ? '<span class="part-top">가장 비싼 물건</span>' : ''}
+      <span class="part-name">${escapeHtml(componentDisplayName(component))}${
+        withShare && shareText(share) ? ` <span class="part-share">${shareText(share)}</span>` : ''}</span>
+      ${hint ? `<small class="sale-editor-hint">${hint}</small>` : ''}
+      ${records.join('')}
+    </span>
+    <span class="part-beside">${beside}</span>`;
 }
 
 function renderPagination(total, start, end, totalPages) {
@@ -1995,11 +2332,11 @@ function renderRankBadge(item, rankNumber, rankDelta, saleInfo) {
   return soldOut
     ? salePill(item, saleInfo)
     : thinRow
-      ? `<span class="source-pill seed" title="매물 ${item.listingPrice?.listingCount || 0}건뿐이라 가격이 흔들립니다. 체결가를 확인할 때까지 순위에서 뺍니다.">확인 필요</span>`
+      ? `<span class="source-pill seed" title="매물 ${item.listingPrice?.listingCount || 0}건뿐이라 가격이 흔들립니다. 팔린 기록을 확인할 때까지 순위에서 뺍니다.">확인 필요</span>`
       : noPrice
         ? (isSeedOnly(item)
             ? '<span class="source-pill seed" title="경매장에서 확인한 가격이 아닙니다. 순위에는 올리지 않습니다.">미확인</span>'
-            : '<span class="source-pill seed" title="경매장에 매물도 체결 기록도 없어 계산할 수 없습니다.">가격 없음</span>')
+            : '<span class="source-pill seed" title="경매장에 매물도 팔린 기록도 없어 계산할 수 없습니다.">가격 없음</span>')
         : `<span class="rank-cell"><span class="rank">${rankNumber}</span>${rankChange}${
             restingRanked ? '<small class="rank-tag" title="지금은 살 수 없습니다.">재판매 대기</small>' : ''}</span>`;
 }
@@ -2009,7 +2346,7 @@ function renderItemBadges(item) {
     ? '<span class="turnover-pill" title="패키지는 판매까지 시간이 걸릴 수 있습니다." aria-label="회전율 주의">회전율 주의</span>'
     : '';
   const marketWarning = Number(item.listingPrice?.pendingMarketCount || 0) > 0
-    ? `<span class="market-warning-pill" title="체결가를 확인하지 못한 구성품은 합계에서 뺐습니다.">체결 미확인 ${item.listingPrice.pendingMarketCount}개</span>`
+    ? `<span class="market-warning-pill" title="팔린 기록을 확인하지 못한 구성품은 합계에서 뺐습니다.">팔린 기록 확인 전 ${item.listingPrice.pendingMarketCount}개</span>`
     : '';
   const thinWarning = Number(item.listingPrice?.thinListingCount || 0) > 0
     ? `<span class="market-warning-pill" title="매물 ${THIN_LISTING_COUNT}건 이하인 구성품이 있습니다. 가격이 흔들릴 수 있습니다.">매물 적음 ${item.listingPrice.thinListingCount}개</span>`
@@ -2049,7 +2386,7 @@ function renderTable(rows, rankByKey = new Map(), rankChanges = new Map()) {
       : '';
     const price = isReference
       ? renderReferencePrice(item)
-      : `${renderPrice(item.listingPrice)}${proceeds}${renderEditToggle(item, key, expanded)}`;
+      : `${renderPrice(item.listingPrice, hasLocalPrice(item.name))}${proceeds}${renderEditToggle(item, key, expanded)}`;
     const result = isReference
       ? `<span class="eff-value">${formatReferenceMeso(item.referenceMesoPerThousand)}</span><span class="price-meta">1,000 마일리지당 절약</span>`
       : `<span class="eff-value${old ? ' is-old' : ''}">${formatWon(item.listingEfficiency)}</span>${item.listingPrice?.source === 'pending' ? '<span class="price-meta">확인된 구성품 합계</span>' : ''}${
@@ -2073,6 +2410,7 @@ function renderTable(rows, rankByKey = new Map(), rankChanges = new Map()) {
         <td data-label="상품">
           <span class="item-name">${escapeHtml(item.name)}</span>
           <span class="item-meta-row">${itemMeta}</span>
+          ${isReference ? '' : renderSaleNote(item)}
           <span class="item-cost">${isReference ? '마일리지 가격' : '캐시 가격'} <b>${cost}</b></span>
         </td>
         <td data-label="판매가"><div class="price-cell">${price}</div></td>
@@ -2094,29 +2432,30 @@ function renderReferencePrice(item) {
   `;
 }
 
-function renderPrice(price) {
+function renderPrice(price, edited = false) {
   const status = price.auctionStatus || 'unverified';
   const isSheetOverride = String(price.marketHistoryBasis || '').includes('구글 시트');
+  const partly = (price.components || []).some(part => part.price.source !== 'history');
   const label = price.source === 'manual'
     ? '수동입력'
     : price.source === 'history'
-      ? isSheetOverride ? '시트 보정' : '시세 반영'
+      ? isSheetOverride ? '시트 보정' : partly ? '일부 시세 반영' : '시세 반영'
       : price.source === 'pending'
         ? '확인 필요'
         : price.source === 'live'
-          ? '체결 확인'
+          ? '매물 최저가'
           : price.source === 'mixed'
             ? '일부 확인'
             : auctionStatusLabel(status);
   const klass = ['live', 'manual', 'history', 'pending', 'mixed'].includes(price.source) ? price.source : status;
   const note = price.source === 'pending'
-    ? `<span class="price-note warning">체결 미확인 ${nf.format(price.pendingMarketCount || 0)}개 제외</span>`
+    ? `<span class="price-note warning">팔린 기록 확인 전 ${nf.format(price.pendingMarketCount || 0)}개 제외</span>`
     : '';
   return `
     <span class="price-display">
       <span class="price-line">
         <span class="price-value">${formatMeso(price.meso)}</span>
-        <span class="source-pill ${klass}">${escapeHtml(label)}</span>
+        ${edited ? '' : `<span class="source-pill ${klass}">${escapeHtml(label)}</span>`}
       </span>
       ${note}
     </span>
@@ -2186,6 +2525,7 @@ function restoreDefaults() {
   state.useCredit = false;
   state.officialOnly = false;
   state.includeResting = false;
+  state.rankKind = 'all';
   persistSettings();
   persistViewSettings();
   syncInputs();
@@ -2286,12 +2626,30 @@ function syncCategoryOptions(rows) {
   if (select.value !== current) state.categoryFilter = '';
 }
 
-function setSyncState(kind, title, detail) {
+// note: 버튼을 누른 결과. 폰에서는 이 카드를 숨겨 두므로 그때만 화면 아래에 잠깐 띄운다.
+let noteTimer = 0;
+let afterNote = null;
+function setSyncState(kind, title, detail, { note = false } = {}) {
+  // 안내가 떠 있는 동안 들어온 다른 글은 안내가 사라진 뒤에 적는다.
+  if (!note && noteTimer) {
+    afterNote = [kind, title, detail];
+    return;
+  }
+  afterNote = null;
   const card = $('.sync-card');
+  clearTimeout(noteTimer);
   card.classList.remove('ready', 'error');
   if (kind) card.classList.add(kind);
-  $('#sync-state').textContent = title;
-  $('#sync-detail').textContent = detail;
+  card.classList.toggle('is-note', note);
+  if (note) {
+    noteTimer = setTimeout(() => {
+      noteTimer = 0;
+      card.classList.remove('is-note');
+      if (afterNote) setSyncState(...afterNote);
+    }, 4000);
+  }
+  setText('#sync-state', title);
+  setText('#sync-detail', detail);
 }
 
 function upsertLocalPrice(name, meso, status = 'live') {
@@ -2368,32 +2726,35 @@ function saveSalePrice(name, rawValue) {
     resetSalePrice(cleanName);
     return;
   }
+  state.priceDrafts.delete(normalizeKey(cleanName));
   state.pendingPreviousRanks = new Map(state.currentRanks);
   upsertLocalPrice(cleanName, meso, 'live');
   upsertLocalMarketPrice(cleanName, meso);
-  setSyncState('ready', '판매가 적용', `${cleanName} 판매가를 이 브라우저 계산에 반영했습니다.`);
+  setSyncState('ready', '판매가 적용', `${cleanName} 판매가를 이 브라우저 계산에 반영했습니다.`, { note: true });
   render();
 }
 
 function resetSalePrice(name) {
   const key = normalizeKey(name);
+  state.priceDrafts.delete(key);
   state.pendingPreviousRanks = new Map(state.currentRanks);
   state.localAuctionRows = state.localAuctionRows.filter(row => normalizeKey(row.itemName || row.name || row.query) !== key);
   persistLocalData();
-  setSyncState('ready', '기본 가격 복원', `${name} 판매가를 공용 값으로 되돌렸습니다.`);
+  setSyncState('ready', '원래 값으로 되돌림', `${name} 판매가를 원래 값으로 되돌렸습니다.`, { note: true });
   render();
 }
 
 function clearAllLocalPrices() {
   if (!state.localAuctionRows.length) {
-    setSyncState('ready', '고친 가격 없음', '되돌릴 판매가가 없습니다.');
+    setSyncState('ready', '고친 가격 없음', '되돌릴 판매가가 없습니다.', { note: true });
     return;
   }
   if (!confirm('이 브라우저에서 고친 판매가를 모두 원래 값으로 되돌릴까요?')) return;
+  state.priceDrafts.clear();
   state.pendingPreviousRanks = new Map(state.currentRanks);
   state.localAuctionRows = [];
   persistLocalData();
-  setSyncState('ready', '고친 가격 되돌림', '고친 판매가를 모두 원래 값으로 되돌렸습니다.');
+  setSyncState('ready', '고친 가격 되돌림', '고친 판매가를 모두 원래 값으로 되돌렸습니다.', { note: true });
   render();
 }
 
@@ -2490,37 +2851,66 @@ function renderPremiseLine(updatedAt) {
   const parts = [
     `상품권 할인 ${Number(state.settings.discountRate || 0)}%`,
     `경매장 수수료 ${Number(state.settings.ahFeeRate || 0)}%`,
-    state.useCredit ? '크레딧 적립 포함' : '크레딧 적립은 뺀 값',
+    creditCounted() ? '크레딧 적립 포함' : '크레딧 적립은 뺀 값',
     state.useMileage && mileageUsable() ? `남은 마일리지 30% 사용(1점을 ${mileageWon}원으로 침)` : '',
     '파는 데 걸리는 시간은 넣지 않음'
   ].filter(Boolean);
-  $('#rank-price-date').textContent = `가격 기준 ${formatDate(updatedAt, true)}`;
+  // 폰에서는 고르기 단추 옆에 들어가게 날짜만 적는다.
+  const [day, time] = [formatDayWords(updatedAt), formatDate(updatedAt, true).split(' ').slice(2).join(' ')];
+  $('#rank-price-date').innerHTML = `<span class="on-wide">가격 기준 </span>${escapeHtml(day)}<span class="on-wide"> ${escapeHtml(time)}</span><span class="on-phone"> 가격</span>`;
   const summary = parts.join(' · ');
   lines.forEach(line => {
-    line.textContent = line.id === 'premise-line' ? summary : `가격 ${formatDate(updatedAt)} 기준 · ${summary}`;
+    line.textContent = `가격 ${formatDate(updatedAt)} 기준 · ${summary}`;
   });
 }
 
+// 화면에 적힌 매물·팔린 기록. 영상에서 읽는 건수의 근거가 된다.
+function snapshotRecord(record) {
+  return {
+    listingCount: record?.listingCount ?? null, listingAt: record?.listingAt || null,
+    saleCount3m: record?.saleCount ?? null, saleAt: record?.saleAt || null,
+    lastSaleMeso: record?.lastSaleMeso || null, lastSaleDate: record?.lastSaleDate || null
+  };
+}
+
+function snapshotTopPart(item) {
+  const top = topPart(item);
+  return top && {
+    name: top.component.name, sharePercent: Math.round(top.share * 1000) / 10, adoptedMeso: top.price.meso,
+    ...snapshotRecord(saleRecordFor(top.component))
+  };
+}
+
+function snapshotOften(rankedRows) {
+  const item = cheapestOftenSold(rankedRows);
+  return item && { name: item.name, wonPerEok: item.listingEfficiency, ...snapshotRecord(mainSaleRecord(item)) };
+}
+
 // 화면에 보이는 숫자를 그대로 내보낸다. 영상에 쓴 순위표의 근거를 날짜와 함께 남길 때 쓴다.
+// 원/1억은 자르지 않고 담는다. 한 번 자른 값을 다시 반올림하면 화면과 1원 어긋난다.
 window.kirakiSnapshot = () => {
   const rows = enrichItems().filter(item => !item.referenceOnly).sort(compareRankRows);
   const ranks = createRankMap(rows);
+  const rankedRows = rows.filter(item => ranks.has(rowIdentity(item)));
   return {
     takenAt: nowIso(),
     auctionUpdatedAt: latestAuctionUpdatedAtForPremise(),
     settings: { ...state.settings, useMileage: state.useMileage && mileageUsable(), useCredit: state.useCredit, officialOnly: state.officialOnly, includeResting: state.includeResting },
     credit: { ...state.creditRate, earnRate: state.creditShop.earnRate },
-    rows: rows.filter(item => ranks.has(rowIdentity(item))).map(item => ({
+    mesoMarket: mesoMarketWon() > 0
+      ? { point: Number(state.mesoMarketPoint), wonPerEok: mesoMarketWon() } : null,
+    often: snapshotOften(rankedRows),
+    rows: rankedRows.map(item => ({
       rank: ranks.get(rowIdentity(item)), name: item.name, cashPrice: item.cashPrice,
       adoptedMeso: item.listingPrice.meso, listingMeso: item.listingPrice.listingMeso || null,
       marketMeso: item.listingPrice.marketHistoryMeso || null, listingCount: item.listingPrice.listingCount || null,
       saleCount3m: item.listingPrice.saleCount || null, lowLiquidity: Boolean(lowLiquidityNote(item.listingPrice)) && !componentList(item.components).length,
       gapPercent: Math.round((item.listingPrice.marketGapRate || 0) * 10) / 10,
       collectedAt: item.listingPrice.collectedAt || null, marketAt: item.listingPrice.marketHistoryCollectedAt || null,
-      wonPerEok: Math.round(item.listingEfficiency * 10) / 10,
-      wonPerEokWithCredit: Math.round(item.creditEfficiency * 10) / 10,
+      wonPerEok: item.listingEfficiency, wonPerEokWithCredit: item.creditEfficiency,
       exchangeEvidence: exchangeEvidenceLevel(item) || null, saleStatus: item.saleStatus,
-      components: componentList(item.components).length || 0
+      components: componentList(item.components).length || 0,
+      topPart: snapshotTopPart(item)
     }))
   };
 };
@@ -2647,6 +3037,18 @@ on('main', 'click', event => {
     setActiveTab(goto.dataset.gotoTab, { focus: true });
     return;
   }
+  const kind = event.target.closest('button[data-rank-kind]');
+  if (kind) {
+    state.rankKind = kind.dataset.rankKind;
+    state.rankListAll = false;
+    render();
+    return;
+  }
+  const openRank = event.target.closest('button[data-open-rank]');
+  if (openRank) {
+    openRankRow(openRank.dataset.openRank);
+    return;
+  }
   const open = event.target.closest('button[data-open-detail]');
   if (open) {
     openInDetail(open.dataset.openDetail);
@@ -2655,12 +3057,12 @@ on('main', 'click', event => {
   const saleSave = event.target.closest('button[data-sale-price-save]');
   if (saleSave) {
     const input = saleSave.closest('.sale-editor-row')?.querySelector('.sale-editor-input');
-    saveSalePrice(saleSave.dataset.salePriceSave, input?.value);
+    keepEditorInPlace(saleSave, () => saveSalePrice(saleSave.dataset.salePriceSave, input?.value));
     return;
   }
   const saleReset = event.target.closest('button[data-sale-price-reset]');
   if (saleReset) {
-    resetSalePrice(saleReset.dataset.salePriceReset);
+    keepEditorInPlace(saleReset, () => resetSalePrice(saleReset.dataset.salePriceReset));
     return;
   }
   const row = event.target.closest('button[data-row-toggle]');
@@ -2672,10 +3074,25 @@ on('main', 'click', event => {
   }
 });
 
+on('main', 'input', event => {
+  const input = event.target.closest('.sale-editor-input');
+  if (!input) return;
+  state.typedAt = Date.now();
+  const key = normalizeKey(input.dataset.salePriceName);
+  if (input.value === input.defaultValue) state.priceDrafts.delete(key);
+  else state.priceDrafts.set(key, input.value);
+  markTypedPrice(input);
+});
+
+on('#meso-market-point', 'input', event => {
+  state.mesoMarketPoint = Math.max(0, toNumber(event.target.value, 0));
+  render();
+});
+
 on('main', 'keydown', event => {
   if (event.key !== 'Enter' || !event.target.matches('.sale-editor-input')) return;
   event.preventDefault();
-  saveSalePrice(event.target.dataset.salePriceName, event.target.value);
+  keepEditorInPlace(event.target, () => saveSalePrice(event.target.dataset.salePriceName, event.target.value));
 });
 
 on('main', 'click', event => {
