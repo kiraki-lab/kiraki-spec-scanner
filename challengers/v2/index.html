@@ -5,117 +5,99 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>챌린저스 빌드 계산기 · 시즌5</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="./art/title.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.mjs"></script>
 </head>
 <body>
+<header class="in top">
+  <strong>챌린저스 빌드 계산기</strong>
+  <nav aria-label="계산기 메뉴">
+    <button data-action="tab" data-value="path">내 길</button>
+    <button data-action="tab" data-value="emblem">문장</button>
+    <button data-action="tab" data-value="coins">코인</button>
+    <button data-action="tab" data-value="recommend">추천</button>
+  </nav>
+  <span id="season"></span>
+</header>
 <main>
-  <div class="topline">
-    <strong>KIRAKI CHALLENGERS · 시즌5</strong>
-    <div class="actions">
-      <a href="https://www.youtube.com/channel/UCTa93vcBRawFA1YLyDOAkdw" target="_blank" rel="noopener noreferrer">키라키 채널 ↗</a>
-      <button id="theme" data-action="theme">핑크 모드</button>
-    </div>
+  <div class="in">
+    <div id="warning" role="alert" hidden></div>
+    <aside id="shared" hidden>
+      <strong>공유받은 빌드를 보는 중</strong>
+      <button class="primary" data-action="keep">내 캐릭터로 저장</button>
+      <button data-action="close">닫기</button>
+    </aside>
   </div>
-  <header>
-    <div>
-      <h1>챌린저스 빌드 계산기</h1>
-      <p>레벨과 잡은 보스를 넣으면 목표 티어까지 어떤 보스를 잡을지 알려 드려요.</p>
-    </div>
-    <div id="season" class="actions"></div>
-  </header>
-  <div id="warning" role="alert" hidden></div>
-  <aside id="shared" class="card actions" hidden>
-    <strong>공유받은 빌드를 보는 중</strong>
-    <button class="primary" data-action="keep">내 캐릭터로 저장</button>
-    <button data-action="close">닫기</button>
-  </aside>
-  <section class="card inputs" aria-label="내 캐릭터">
-    <div>
-      <label for="profile">캐릭터</label>
-      <select id="profile"></select>
-      <div class="actions small" id="manage">
-        <button data-action="new">새로</button>
-        <button data-action="rename">이름 변경</button>
-        <button data-action="delete">삭제</button>
-      </div>
-    </div>
-    <div>
-      <label for="level">지금 레벨 · 경험치</label>
+  <div class="in head">
+    <div class="me">
+      <details class="menu" id="profile-menu">
+        <summary id="profile-name" aria-label="캐릭터"></summary>
+        <div id="profiles"></div>
+      </details>
       <div class="level-box">
         <button data-action="minus" aria-label="레벨 내리기">−</button>
-        <input id="level" type="text" inputmode="numeric" maxlength="3" aria-label="지금 레벨">
+        <label><input id="level" type="text" inputmode="numeric" maxlength="3" aria-label="지금 레벨">레벨</label>
+        <label id="exp-box"><input id="exp" type="text" inputmode="decimal" maxlength="32" aria-label="경험치 퍼센트">%</label>
         <button data-action="plus" aria-label="레벨 올리기">+</button>
-        <input id="exp" type="text" inputmode="decimal" maxlength="32" aria-label="경험치 퍼센트">%
       </div>
-      <small id="exp-hint"></small>
+      <button class="jump" data-action="jump"></button>
     </div>
-    <div>
-      <label for="goal">목표 티어</label>
-      <div class="goal-field"><span id="goal-icon" aria-hidden="true"></span><select id="goal"></select></div>
-      <small id="requirement"></small>
-    </div>
-    <div>
-      <span class="label">잡은 보스</span>
-      <button class="edit" data-action="tab" data-value="boss"><span id="count"></span><span>고치기</span></button>
-    </div>
-  </section>
-  <section id="summary" class="hero" aria-label="지금 진행도" aria-live="polite"></section>
-  <nav aria-label="계산기 메뉴">
-    <button data-action="tab" data-svg="route" data-value="build">빌드 찾기</button>
-    <button data-action="tab" data-boss="lucid" data-value="boss">보스 체크</button>
-    <button data-action="tab" data-item="master" data-value="tiers">티어·보상</button>
-    <button data-action="tab" data-value="coins" data-item="coin">코인 합계</button>
-    <button data-action="tab" data-value="emblem" data-item="crest">도전의 문장</button>
-    <button data-action="tab" data-svg="star" data-value="recommend">추천 빌드</button>
-    <a id="planner" href="https://kiraki-lab.github.io/maple-285-planner/challengers/" target="_blank" rel="noopener noreferrer"></a>
-  </nav>
-  <div id="undo" class="actions" hidden>빌드를 진행도에 체크했어요.<button data-action="undo">되돌리기</button></div>
-  <section id="build" class="panel">
-    <div id="quick" class="actions" aria-label="목표 티어 빠른 설정"></div>
-    <div class="columns">
-      <div class="card">
-        <h2>레벨을 더 올리면 보스가 얼마나 줄까</h2>
-        <p class="hint">레벨을 누르면 그때부터 새로 잡을 보스를 볼 수 있어요.</p>
-        <div id="table-box">
-          <table aria-label="레벨별 보스 미션">
-            <thead><tr><th>레벨</th><th>레벨 점수</th><th>필요한 보스 총점</th><th>새로 잡을 수</th><th>가장 어려운 보스</th></tr></thead>
-            <tbody id="burden"></tbody>
-          </table>
-        </div>
+    <div class="title" aria-live="polite"><h1 id="title"></h1><p id="line"></p></div>
+  </div>
+  <section id="path" class="panel">
+    <div class="band" id="tier-band" aria-label="목표 티어"></div>
+    <div class="in two">
+      <div class="left">
+        <div id="board"></div>
+        <details class="fold" id="options">
+          <summary>추천 조건 <span id="option-text"></span></summary>
+          <div class="seg" role="group" aria-label="추천 순서">
+            <button data-action="order" data-value="easy">쉬운 보스부터</button>
+            <button data-action="order" data-value="fewest">적은 횟수로</button>
+          </div>
+          <label for="cap">잡을 수 있는 가장 어려운 보스</label>
+          <select id="cap"></select>
+          <p class="hint">고른 보스와 미션 점수가 같거나 낮은 보스만 추천해요.</p>
+          <label class="check"><input id="lower" role="switch" type="checkbox"> 높은 난이도를 잡으면 낮은 난이도 점수도 같이 받기</label>
+          <button class="link" data-action="clear">잡은 보스 전체 지우기</button>
+        </details>
       </div>
-      <div class="card" id="route" tabindex="-1"></div>
+      <div class="right" id="columns"></div>
+    </div>
+    <div class="in">
+      <details class="fold wide" id="tier-more">
+        <summary>티어마다 뭐가 좋아지나요?</summary>
+        <div id="tiers"></div>
+      </details>
     </div>
   </section>
-  <section id="boss" class="card panel" hidden>
-    <div class="actions">
-      <h2>보스 체크</h2>
-      <input id="search" type="search" placeholder="보스 이름 검색" aria-label="보스 이름 검색">
-      <button data-action="clear">전체 지우기</button>
+  <section id="coins" class="panel in" hidden>
+    <div class="hero" id="coin-sum" aria-live="polite"></div>
+    <div class="seg" role="group" aria-label="코인 화면">
+      <button data-action="coin-page" data-value="shop">상점에서 살 것</button>
+      <button data-action="coin-page" data-value="earn">코인 모으기</button>
     </div>
-    <div id="up-to"></div>
-    <p class="hint">혼자 잡은 난이도를 누르면 낮은 난이도도 체크돼요.</p>
-    <div id="boss-list"></div>
-    <p id="empty" hidden>찾는 보스가 없어요.</p>
+    <div id="shop"></div>
+    <div id="earn"></div>
   </section>
-  <section id="tiers" class="card panel" hidden></section>
-  <section id="coins" class="panel" hidden></section>
-  <section id="emblem" class="panel" hidden></section>
-  <section id="recommend" class="panel" hidden></section>
-  <details class="card">
-    <summary>계산 기준</summary>
-    <label><input id="lower" role="switch" type="checkbox"> 높은 난이도를 잡으면 낮은 난이도 점수도 같이 받기</label>
-    <p>잡을 수 있는 가장 어려운 보스를 고르면 그 보스와 미션 점수가 같거나 낮은 보스만 추천해요.</p>
-  </details>
-  <footer class="actions">
+  <section id="emblem" class="panel in" hidden></section>
+  <section id="recommend" class="panel in" hidden></section>
+</main>
+<footer class="in">
+  <div class="tools">
     <button class="primary" data-action="copy">내 빌드 링크 복사</button>
     <button data-action="image">이미지로 저장</button>
     <button id="export" data-action="export">백업 내보내기</button>
     <button id="import" data-action="import">백업 불러오기</button>
-    <input type="file" id="file" accept=".json,application/json" hidden>
-  </footer>
-  <div id="notice" role="status"></div>
-  <noscript>계산기를 사용하려면 자바스크립트를 켜 주세요.</noscript>
-</main>
+    <button id="theme" data-action="theme">핑크 모드</button>
+  </div>
+  <p><span id="season-full"></span>
+    <a id="planner" href="https://kiraki-lab.github.io/maple-285-planner/challengers/" target="_blank" rel="noopener noreferrer"></a>
+    <a href="https://www.youtube.com/channel/UCTa93vcBRawFA1YLyDOAkdw" target="_blank" rel="noopener noreferrer">키라키 채널 ↗</a></p>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</footer>
+<div id="notice" role="status"></div>
+<noscript>계산기를 사용하려면 자바스크립트를 켜 주세요.</noscript>
 </body>
 </html>

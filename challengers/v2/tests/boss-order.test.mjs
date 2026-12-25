@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { BOSS_MISSIONS } from "../lib/challengers-s5-data.mjs";
 import { BOSS_GROUP_ORDER, BOSS_ORDER, bossRank, clearUpTo } from "../lib/boss-order.mjs";
 import { newBuild, validateBuild } from "../lib/state.mjs";
-import { bossList } from "../lib/render.mjs";
+import { boardView } from "../lib/path-view.mjs";
+import { pathOf } from "../lib/path.mjs";
 import { summary } from "../lib/view-model.mjs";
 
 const at = (level, bossClears = [], bossSkips = []) =>
@@ -30,9 +31,10 @@ test("메이린은 이지 윌 다음, 노멀 윌 앞이고 묶음도 윌 뒤에 
 
 test("보스 체크 화면이 쉬운 보스 순서로 그려진다", () => {
   const build = at(260);
-  const html = bossList(build, summary(build));
-  const names = [...html.matchAll(/data-name="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(names.slice(8, 11), ["윌", "메이린", "더스크"]);
+  const html = boardView(build, summary(build), pathOf(build));
+  const names = [...html.matchAll(/data-action="open" data-value="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(names, [...BOSS_GROUP_ORDER]);
+  assert.deepEqual(names.slice(8, 11), ["will", "mayrin", "dusk"]);
 });
 
 test("하드 루시드까지 고르면 그보다 쉬운 보스가 모두 체크된다", () => {

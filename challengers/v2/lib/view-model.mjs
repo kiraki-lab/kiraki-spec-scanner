@@ -1,6 +1,7 @@
-import { LEAPS, LEVEL_MISSIONS, MISSION_END } from "./challengers-s5-data.mjs";
+import { BOSS_MISSIONS, LEAPS, LEVEL_MISSIONS, MISSION_END } from "./challengers-s5-data.mjs";
 import { dayNumber, weekOf, weekRange } from "./challengers-calendar.mjs";
-import { bossBurdenTable, bossRoute, canEnterBoss, coinTotals, expUnits, scoreGoal } from "./challengers-score.mjs";
+import { bossBurdenTable, bossRoute, bossScore, coinTotals, expUnits, scoreGoal } from "./challengers-score.mjs";
+import { canEnter } from "./boss-entry.mjs";
 import { buffs, tiers } from "./build-extra.mjs";
 
 export const number = n => n.toLocaleString("ko-KR");
@@ -41,6 +42,13 @@ export function ladder({ current, goal }) {
   }));
 }
 
+// 계산식은 힐데의 입장 레벨만 안다. 다른 보스는 들어갈 수 없는 레벨이면 뺀 보스로 넘긴다.
+function openAt(build, level) {
+  const done = bossScore(build.bossClears).completedIds;
+  const shut = BOSS_MISSIONS.filter(row => row.boss !== "hilde" && !canEnter(row.id, level) && !done.includes(row.id));
+  return { ...build, bossSkips: [...build.bossSkips, ...shut.map(row => row.id)] };
+}
+
 export function burden(build) {
   const { level, exp } = build.character;
   const units = expUnits(exp);
@@ -49,10 +57,10 @@ export function burden(build) {
   const positions = LEVEL_MISSIONS.slice();
   // The current band keeps the user's exact percentage for sharing and applying.
   positions[index] = build.character;
-  return bossBurdenTable({ ...build, positions }).map((row, i) => ({
-    ...row, index: i, now: i === index, selected: i === (build.position ?? index),
-    reason: blocked(row),
-  }));
+  return positions.map((position, i) => {
+    const [row] = bossBurdenTable({ ...openAt(build, position.level), positions: [position] });
+    return { ...row, index: i, now: i === index, selected: i === (build.position ?? index), reason: blocked(row) };
+  });
 }
 
 function blocked(row) {
@@ -69,9 +77,10 @@ function blocked(row) {
 export function plan(build, rows = burden(build), pick = null) {
   const row = rows.find(item => item.selected);
   const character = { level: row.level, exp: String(row.exp) };
-  const route = bossRoute({ ...build, character });
+  const open = openAt(build, row.level);
+  const route = bossRoute({ ...open, character });
   const picks = route.rows.filter(item => !item.done && !item.locked);
-  const swap = pairSwap(build, route, picks, character);
+  const swap = pairSwap(open, route, picks, character);
   if (!swap) return { row, character, route, picks, pair: null };
   if (pick === swap.other) {
     // 표의 같은 줄도 고른 보스로 맞춘다. 두 보스는 점수가 같아 다른 칸은 그대로다.
@@ -92,8 +101,7 @@ function pairSwap(build, route, picks, character) {
   const chosen = inRoute[0].id;
   const other = PAIR.find(id => id !== chosen);
   // 이미 잡았거나, 사용자가 못 잡는다고 뺀 보스는 고르게 하지 않는다.
-  if (route.current.boss.completedIds.includes(other) || build.bossSkips.includes(other) ||
-      !canEnterBoss(other, character.level)) return null;
+  if (route.current.boss.completedIds.includes(other) || build.bossSkips.includes(other)) return null;
   const alt = bossRoute({ ...build, character, bossSkips: [...build.bossSkips, chosen] });
   const altPicks = alt.rows.filter(item => !item.done && !item.locked);
   const ids = list => list.map(item => item.id).toSorted().join();
@@ -104,7 +112,7 @@ function pairSwap(build, route, picks, character) {
 }
 
 export function applyPlan(build, { character, picks }) {
-  const previous = build.bossClears.filter(id => canEnterBoss(id, character.level));
+  const previous = build.bossClears.filter(id => canEnter(id, character.level));
   return { ...build, character, position: null,
     bossClears: [...new Set([...previous, ...picks.map(row => row.id)])] };
 }

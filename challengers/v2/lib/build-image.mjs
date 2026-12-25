@@ -1,3 +1,4 @@
+import { byRank } from "./boss-order.mjs";
 import { bossLabel } from "./build-extra.mjs";
 import { levelText, number as n } from "./view-model.mjs";
 
@@ -5,9 +6,9 @@ export function drawCard(canvas, build, info, plan) {
   canvas.width = 1080;
   canvas.height = 1350;
   const ctx = canvas.getContext("2d");
-  const ink = "#211d36";
-  const sub = "#625f79";
-  const purple = "#6444cc";
+  const ink = "#17162b";
+  const sub = "#565a6e";
+  const purple = "#202638";
   const { score, current, coins, goal } = info;
   const { row, picks, character, pair } = plan;
 
@@ -24,7 +25,7 @@ export function drawCard(canvas, build, info, plan) {
     ctx.fillText(value, x, y, width);
   }
 
-  ctx.fillStyle = "#f3f0fc";
+  ctx.fillStyle = "#e9ebf1";
   ctx.fillRect(0, 0, 1080, 1350);
   text("KIRAKI CHALLENGERS  ·  시즌5", 68, 78, 27, purple);
   text("챌린저스 빌드 계산기", 64, 156, 60);
@@ -37,7 +38,7 @@ export function drawCard(canvas, build, info, plan) {
     : goal.requirement + " 솔격 필요", 99, 404, 28, "#ffffff");
   box(467, 766, "#ffffff");
   text(levelText(character) + "  ·  잡을 보스 순서", 100, 539, 39);
-  const first = picks.slice(0, 8);
+  const first = byRank(picks).slice(0, 8);
   first.forEach((item, index) => {
     const y = 630 + 68 * index;
     text(String(index + 1).padStart(2, "0"), 102, y, 28, purple);

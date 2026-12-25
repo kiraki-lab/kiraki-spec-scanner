@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { setBossClear } from "../lib/path.mjs";
 import { BOSS_MISSIONS, SEASON_MISSIONS } from "../lib/challengers-s5-data.mjs";
 import {
   active, addProfile, decodeBuild, encodeBuild, loadStore, newBuild, newStore,
-  removeActive, saveStore, toggleBoss, validateBuild, validateStore,
+  removeActive, saveStore, validateBuild, validateStore,
 } from "../lib/state.mjs";
 
 function sample() {
@@ -89,9 +90,9 @@ test("저장·복원·공유 저장은 시즌5 키만 읽고 쓰며 공유 원�
 });
 
 test("제외한 난이도를 직접 체크하면 제외가 풀리고 자동 완료는 직접 체크에 넣지 않는다", () => {
-  const build = toggleBoss(sample(), "seren.hard");
+  const build = setBossClear(sample(), "seren.hard");
   assert.deepEqual(build.bossSkips, []);
   assert.ok(!build.bossClears.includes("seren.normal"));
-  assert.deepEqual(toggleBoss(build, "seren.hard").bossClears, sample().bossClears);
-  assert.throws(() => toggleBoss(newBuild(), "hilde.normal"));
+  assert.deepEqual(setBossClear(build, "seren.hard").bossClears, [...sample().bossClears, "seren.normal"], "한 단계만 내려간다");
+  assert.throws(() => setBossClear(newBuild(), "hilde.normal"));
 });

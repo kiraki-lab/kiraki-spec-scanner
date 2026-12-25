@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { BOSS_MISSIONS, TIERS } from "../lib/challengers-s5-data.mjs";
+import { BOSS_MISSIONS, LEVEL_MISSIONS, TIERS } from "../lib/challengers-s5-data.mjs";
 import { bossLabel, tierNames } from "../lib/build-extra.mjs";
 import { newBuild } from "../lib/state.mjs";
 import { recBuilds } from "../lib/rec-builds-data.mjs";
-import { compareBuild, groups, matchGoal, selection } from "../lib/recommend.mjs";
+import { compareBuild, groups, matchGoal, planOutcome, selection } from "../lib/recommend.mjs";
 import { recommendView } from "../lib/recommend-view.mjs";
 
 const week1 = new Date("2026-12-19T00:00:00Z");
@@ -17,9 +17,9 @@ test("공개 데이터와 추천 화면은 익명이고 상단의 공식 채널 
   const data = read("../lib/rec-builds-data.mjs").replaceAll("\r\n", "\n");
   assert.equal(data.trim(), "export const recBuilds = " + JSON.stringify(recBuilds, null, 2) + ";");
   const html = read("../index.html");
-  assert.match(html, /data-value="recommend">추천 빌드/);
+  assert.match(html, /data-value="recommend">추천</);
   const home = "https://www.youtube.com/channel/UCTa93vcBRawFA1YLyDOAkdw";
-  assert.ok(html.includes("<strong>KIRAKI CHALLENGERS · 시즌5</strong>"));
+  assert.ok(html.includes("<strong>챌린저스 빌드 계산기</strong>"));
   assert.ok(html.includes('<a href="' + home + '" target="_blank" rel="noopener noreferrer">키라키 채널 ↗</a>'));
   const forbidden = /youtube|youtu\.be|videoId|channelId|bossOrder|whenLevel|source|title=/i;
   assert.doesNotMatch(data + html.replace(home, ""), forbidden);
@@ -89,7 +89,7 @@ test("목표 묶음에는 같은 보스의 최고 점수 미션만 남긴다", (
   const html = recommendView(me, plan.key, week1);
   assert.match(html, /목표 묶음 · 보스 6종 · Lv\.285/);
   assert.match(html, /목표 레벨.*5레벨 뒤처져요/);
-  assert.match(html, /목표까지 보스.*6종 남았어요.*\s+노멀 메이린 · 하드 힐데 · 하드 검은 마법사 외 3종/);
+  assert.match(html, /빌드에 나온 보스.*6종 남았어요.*\s+노멀 메이린 · 하드 힐데 · 하드 검은 마법사 외 3종/);
   assert.match(html, /목표 티어<b>그랜드마스터<\/b>110,000점<\/div>/);
   assert.equal(html.match(/<tbody>.*?<\/tbody>/s)[0].match(/<tr/g).length, 1);
   const detail = html.indexOf("<h2>" + plan.name);
@@ -180,7 +180,14 @@ test("티어 칩은 빌드가 있는 순서대로 나오고 첫 선택과 목표
   const ids = TIERS.filter(t => recBuilds.some(p => p.tier === t.id)).map(t => t.id);
   const html = recommendView(me, null, week1);
   assert.deepEqual([...html.matchAll(/data-action="rec-tier" data-value="(\w+)"/g)].map(m => m[1]), ids);
-  assert.equal(selection("없는 티어").group.id, ids[0]);
+  // 전에는 빌드가 없는 티어에서 말없이 첫 티어(브론즈)를 보여 줬다.
+  for (const { id: goal } of TIERS.filter(t => !ids.includes(t.id))) {
+    assert.equal(selection(goal), null);
+    const empty = recommendView({ ...me, goal }, null, week1);
+    assert.ok(empty.includes(tierNames[goal] + " 추천 빌드는 아직 없어요"));
+    assert.doesNotMatch(empty, /aria-pressed="true"|rec-card/);
+    assert.equal(empty.match(/data-action="rec-tier"/g).length, ids.length);
+  }
   for (const g of groups) {
     const { plan } = selection(g.id);
     assert.equal(plan, g.builds[0]);
@@ -273,4 +280,47 @@ test("목표 행은 주차표와 다른 난이도를 남기고 새 미션만으�
   const row = view.split("목표 묶음</b>")[1].split("</tr>")[0];
   assert.equal(row.match(/class="rec-boss/g).length, 2);
   assert.match(row, /✓ 노멀 스우.*1종 남음/s);
+});
+
+test("빌드를 다 따라 해도 티어 점수가 모자라면 모자란 점수를 적고, 되면 된다고 적는다", () => {
+  const plain = html => html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+  const level = id => ({ hilde: { normal: 270, hard: 280, extreme: 285 }[id.split(".")[1]], kalos: 265, adversary: 270,
+    kaling: 275, bellona: 280, brilliantOmen: 280 })[id.split(".")[0]] ?? 260;
+  const first = selection("bronze").plan;
+  assert.match(plain(recommendView(newBuild(), null, week1)),
+    /이것만으로는 티어 점수가 모자라요\. 내 기록에 빌드를 다 더하면 260레벨에 4,000점이고, 브론즈까지 1,000점이 더 필요해요/);
+  assert.equal(first.key, "d-1215-bronze");
+  // 285레벨에 두 보스를 다 잡은 사람에게 「목표까지 0종」이라고 하던 빌드.
+  const mine = { ...newBuild(), character: { level: 285, exp: "0" }, goal: "ranking", bossClears: ["adversary.normal", "hilde.extreme"] };
+  const short = plain(recommendView(mine, "a-1213-ranking", week1));
+  assert.match(short, /285레벨에 69,700점이고, 챌린저\(랭킹\)까지 80,300점이 더 필요해요/);
+  assert.doesNotMatch(short, /목표까지 보스/);
+  let reached = 0;
+  for (const plan of recBuilds) {
+    // 빌드에 적힌 레벨·보스를 그대로 넣어 따로 센다.
+    const steps = [...plan.weeks, ...(plan.goal ? [plan.goal] : [])];
+    const ids = [...new Set(steps.flatMap(step => step.bosses))];
+    const at = Math.max(260, ...steps.map(step => step.level ?? 0), ...ids.map(level));
+    const exp = Math.max(0, ...steps.filter(step => step.level === at).map(step => step.expPct ?? 0));
+    const levelPoints = LEVEL_MISSIONS.filter(row => row.level < at || row.level === at && row.exp <= exp)
+      .reduce((sum, row) => sum + row.points, 0);
+    const bossPoints = BOSS_MISSIONS.filter(row => ids.some(id => {
+      const top = BOSS_MISSIONS.find(item => item.id === id);
+      return top.boss === row.boss && top.rank >= row.rank;
+    })).reduce((sum, row) => sum + row.points, 0);
+    const result = planOutcome(newBuild(), plan);
+    assert.equal(result.total, levelPoints + bossPoints, plan.key);
+    const view = plain(recommendView(newBuild(), plan.key, week1));
+    assert.equal(/티어 점수가 모자라요/.test(view), result.remaining > 0, plan.key);
+    assert.equal(/더 필요해요/.test(view), !result.reached, plan.key);
+    if (result.reached) reached++;
+  }
+  assert.equal(reached, 1);
+  // 점수는 되고 힐데만 남으면 점수가 모자란다고 하지 않는다.
+  const hilde = plain(recommendView({ ...mine, goal: "grandmaster", bossClears: ["lotus.extreme"] }, "l-1217-gm", week1));
+  assert.match(hilde, /하드 힐데 솔격이 더 필요해요\. 내 기록에 빌드를 다 더하면 285레벨에 115,600점으로 그랜드마스터 점수는 넘어요/);
+  assert.doesNotMatch(hilde, /모자라요/);
+  // 50% 바로 아래 경험치는 50% 로 치지 않는다.
+  const below = { ...newBuild(), character: { level: 285, exp: "49.99999999999999999" } };
+  assert.equal(planOutcome(below, recBuilds.find(plan => plan.key === "l-1217-gm")).total, 100600);
 });

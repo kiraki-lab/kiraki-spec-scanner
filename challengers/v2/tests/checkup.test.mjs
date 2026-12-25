@@ -1,18 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { applyQuestion, coinView, emblemView, routeView, tableRows } from "../lib/render.mjs";
+import { applyQuestion, coinView, emblemView } from "../lib/render.mjs";
+import { headline, tierBand } from "../lib/path-view.mjs";
+import { pathOf } from "../lib/path.mjs";
 import { newBuild } from "../lib/state.mjs";
 import { WEEKLY_BOSSES } from "../lib/emblem.mjs";
 import { applyPlan, plan, summary } from "../lib/view-model.mjs";
 import { drawCard } from "../lib/build-image.mjs";
 
-test("표의 보스 총점은 이미 받은 점수를 포함하고 요약에는 남은 점수만 나온다", () => {
+test("필요한 보스 총점은 이미 받은 점수를 포함하고 요약에는 남은 점수만 나온다", () => {
   const build = { ...newBuild(), goal: "grandmaster", bossClears: ["zakum.chaos", "lotus.hard", "damien.hard"] };
   const { row } = plan(build);
   assert.equal(row.requiredBossPoints, summary(build).score.remaining + row.clearedBossPoints);
-  assert.match(readFileSync(new URL("../index.html", import.meta.url), "utf8"), /<th>필요한 보스 총점<\/th>/);
-  assert.match(tableRows([row]), /<td>107,000<\/td>/);
+  assert.equal(row.requiredBossPoints, 107000);
   assert.equal(summary(build).score.remaining, 103100);
 });
 
@@ -41,10 +41,12 @@ test("레벨만 바꾸는 빌드는 적용 전에 달성 예상으로 보이고 
   const build = { ...newBuild(), position: 7 };
   const preview = plan(build);
   assert.equal(preview.picks.length, 0);
-  assert.match(routeView(build, summary(build), preview), /브론즈 달성 예상 · 총점 5,100점/);
+  assert.equal(headline(summary(build), pathOf(build)).line, "레벨만 올려도 브론즈예요.");
+  assert.match(tierBand(summary(build), pathOf(build)), /다 하면 5,100점/);
   assert.equal(applyQuestion(preview, false), "Lv.267에 맞출까요?");
   const applied = applyPlan(build, preview);
-  assert.match(routeView(applied, summary(applied), plan(applied)), /브론즈 달성 · 총점 5,100점/);
+  assert.match(headline(summary(applied), pathOf(applied)).title, /브론즈<\/span> 달성!/);
+  assert.match(tierBand(summary(applied), pathOf(applied)), /지금 5,100점/);
   assert.match(applyQuestion(plan(newBuild()), false), /보스 5종을 더 체크할까요/);
   const same = newBuild();
   assert.equal(applyQuestion(plan(same), false, same.character), "보스 5종을 더 체크할까요?");
@@ -54,7 +56,7 @@ test("레벨을 내려 힐데 체크가 풀릴 때는 확인창에서 미리 알
   const build = { ...newBuild(), character: { level: 280, exp: "0" }, bossClears: ["hilde.hard"], position: 7 };
   const preview = plan(build);
   assert.deepEqual(applyPlan(build, preview).bossClears, []);
-  assert.match(applyQuestion(preview, true), /힐데 체크를 풀고 Lv\.267에 맞출까요/);
+  assert.match(applyQuestion(preview, true), /보스 체크를 풀고 Lv\.267에 맞출까요/);
 });
 
 function cardText(build) {
