@@ -1,7 +1,7 @@
 {
   "version": 2,
   "world": "스카니아",
-  "generatedAt": "2026-12-25T15:48:24Z",
+  "generatedAt": "2026-12-25T15:58:38Z",
   "source": "메이플 옥션 웹 실시간 조회 · 2026-08-01 두 캐릭터 200회 완료",
   "policy": {
     "searchTab": "구매",
@@ -1440,7 +1440,23 @@
       "status": "ok",
       "globalSearchIndex": 89,
       "queueGroup": "packageDeferred",
-      "updatedAt": "2026-12-22T15:10:57.006Z"
+      "updatedAt": "2026-12-22T15:10:57.006Z",
+      "marketPriceMeso": 24444444,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-26",
+      "marketPriceFrom": {
+        "latestMeso": 24444444,
+        "latestDate": "2026-12-26",
+        "median3Meso": 24444444,
+        "sampleCount": 3,
+        "observedMaxMeso": 24444444
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:29:06.453Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 90,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 16
     },
     {
       "itemName": "사냥꾼의 흑의(여)",
@@ -1537,7 +1553,23 @@
       "status": "ok",
       "globalSearchIndex": 94,
       "queueGroup": "packageDeferred",
-      "updatedAt": "2026-12-22T15:11:08.743Z"
+      "updatedAt": "2026-12-22T15:11:08.743Z",
+      "marketPriceMeso": 222222200,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-26",
+      "marketPriceFrom": {
+        "latestMeso": 222222200,
+        "latestDate": "2026-12-26",
+        "median3Meso": 222222200,
+        "sampleCount": 3,
+        "observedMaxMeso": 222222200
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:28:30.787Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 97,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 13
     },
     {
       "itemName": "찬란한 흉성의 힘",
@@ -1552,7 +1584,23 @@
       "status": "ok",
       "globalSearchIndex": 95,
       "queueGroup": "packageDeferred",
-      "updatedAt": "2026-12-22T15:11:32.316Z"
+      "updatedAt": "2026-12-22T15:11:32.316Z",
+      "marketPriceMeso": 118888886,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-26",
+      "marketPriceFrom": {
+        "latestMeso": 118888886,
+        "latestDate": "2026-12-26",
+        "median3Meso": 105000000,
+        "sampleCount": 3,
+        "observedMaxMeso": 118888886
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:28:54.462Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 101,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 15
     },
     {
       "itemName": "최초의 대적자 슈즈",
@@ -1939,7 +1987,23 @@
       "resultCount": 6,
       "status": "ok",
       "queueGroup": "packageDeferred",
-      "updatedAt": "2026-12-22T15:15:51.155Z"
+      "updatedAt": "2026-12-22T15:15:51.155Z",
+      "marketPriceMeso": 24000000,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-25",
+      "marketPriceFrom": {
+        "latestMeso": 24000000,
+        "latestDate": "2026-12-25",
+        "median3Meso": 24000000,
+        "sampleCount": 3,
+        "observedMaxMeso": 27000000
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:27:30.108Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 28,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 8
     },
     {
       "itemName": "데미안의 낙인",
@@ -2049,7 +2113,23 @@
       "resultCount": 5,
       "status": "ok",
       "queueGroup": "packageDeferred",
-      "updatedAt": "2026-12-22T15:11:20.532Z"
+      "updatedAt": "2026-12-22T15:11:20.532Z",
+      "marketPriceMeso": 188888888,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-26",
+      "marketPriceFrom": {
+        "latestMeso": 170000000,
+        "latestDate": "2026-12-26",
+        "median3Meso": 188888888,
+        "sampleCount": 3,
+        "observedMaxMeso": 188888888
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:28:42.691Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 108,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 14
     },
     {
       "itemName": "최초의 대적자 망토",
@@ -2374,7 +2454,23 @@
       "resultCount": 2,
       "status": "ok",
       "queueGroup": "packageDeferred",
-      "updatedAt": "2026-12-22T15:16:02.911Z"
+      "updatedAt": "2026-12-22T15:16:02.911Z",
+      "marketPriceMeso": 459770000,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-25",
+      "marketPriceFrom": {
+        "latestMeso": 400000000,
+        "latestDate": "2026-12-25",
+        "median3Meso": 459770000,
+        "sampleCount": 3,
+        "observedMaxMeso": 460000000
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:26:52.739Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 61,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 5
     },
     {
       "itemName": "도달한 진리",
@@ -2388,7 +2484,23 @@
       "searchIndex": 157,
       "queueGroup": "packageDeferred",
       "collectedAt": "2026-12-22T15:12:31.106Z",
-      "updatedAt": "2026-12-22T15:12:31.106Z"
+      "updatedAt": "2026-12-22T15:12:31.106Z",
+      "marketPriceMeso": 70000000,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-24",
+      "marketPriceFrom": {
+        "latestMeso": 70000000,
+        "latestDate": "2026-12-24",
+        "median3Meso": 70000000,
+        "sampleCount": 3,
+        "observedMaxMeso": 80200000
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:56:36.285Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 46,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 27
     },
     {
       "itemName": "듄켈 망토",
@@ -2467,7 +2579,23 @@
       "searchIndex": 158,
       "queueGroup": "packageDeferred",
       "collectedAt": "2026-12-22T15:12:42.976Z",
-      "updatedAt": "2026-12-22T15:12:42.976Z"
+      "updatedAt": "2026-12-22T15:12:42.976Z",
+      "marketPriceMeso": 42000000,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-24",
+      "marketPriceFrom": {
+        "latestMeso": 42000000,
+        "latestDate": "2026-12-24",
+        "median3Meso": 42000000,
+        "sampleCount": 3,
+        "observedMaxMeso": 42222222
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:57:42.288Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 37,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 32
     },
     {
       "itemName": "림보 슈트",
@@ -2481,7 +2609,23 @@
       "resultCount": 4,
       "status": "ok",
       "queueGroup": "packageDeferred",
-      "updatedAt": "2026-12-22T15:12:54.742Z"
+      "updatedAt": "2026-12-22T15:12:54.742Z",
+      "marketPriceMeso": 85000000,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-24",
+      "marketPriceFrom": {
+        "latestMeso": 85000000,
+        "latestDate": "2026-12-24",
+        "median3Meso": 85000000,
+        "sampleCount": 3,
+        "observedMaxMeso": 98888888
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:56:23.337Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 43,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 26
     },
     {
       "itemName": "매그너스 갑옷",
@@ -3164,17 +3308,32 @@
       "aliases": [
         "찬란한 흉성 슈트 (여)"
       ],
-      "listingLowestMeso": 133000000,
-      "resultCount": 8,
+      "listingLowestMeso": 189989999,
+      "resultCount": 6,
       "status": "ok",
-      "filter": "캐시",
-      "searchAccount": 2,
-      "searchIndex": 27,
-      "collectedAt": "2026-08-23T01:40:33.000Z",
+      "filter": "정확일치 · 개당 낮은 가격순",
+      "searchAccount": 3,
+      "searchIndex": 4,
+      "collectedAt": "2026-12-25T15:26:22.706Z",
       "queueGroup": "retryLost",
-      "updatedAt": "2026-08-23T01:40:33.000Z",
-      "listingQuantity": 1,
-      "listingTotalMeso": 133000000
+      "updatedAt": "2026-12-25T15:26:22.706Z",
+      "listingLowestText": "189989999",
+      "marketPriceMeso": 166666666,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-26",
+      "marketPriceFrom": {
+        "latestMeso": 166666666,
+        "latestDate": "2026-12-26",
+        "median3Meso": 166666665,
+        "sampleCount": 3,
+        "observedMaxMeso": 166666666
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:29:21.126Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 75,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 17
     },
     {
       "itemName": "곰도리 귀 머리띠",
@@ -3309,18 +3468,21 @@
       "queueGroup": "packageDeferred",
       "updatedAt": "2026-12-22T15:20:37.385Z",
       "marketHistoryStatus": "verified",
-      "marketHistoryBasis": "최근 3개월 높은 가격순",
-      "marketHistoryNote": "최고 체결가 388,888,888 · 시세 탭 보정 적용",
-      "marketHistorySaleCount": 41,
-      "marketHistoryCollectedAt": "2026-08-04T14:55:02.259Z",
-      "marketHistoryObservedMaxMeso": 388888888,
-      "marketHistoryMaxMeso": 388888888,
-      "marketPriceMeso": 388888888,
-      "marketPriceBasis": "legacyMax",
-      "marketPriceAt": "2026-08-04",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySaleCount": 58,
+      "marketHistoryCollectedAt": "2026-12-25T15:27:04.695Z",
+      "marketPriceMeso": 398500000,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-25",
       "marketPriceFrom": {
-        "note": "최근 3개월 최고 체결가 · 체결 내역 미확보 · 과대평가 가능"
-      }
+        "latestMeso": 350000000,
+        "latestDate": "2026-12-25",
+        "median3Meso": 398500000,
+        "sampleCount": 3,
+        "observedMaxMeso": 400000000
+      },
+      "marketHistorySearchIndex": 6
     },
     {
       "itemName": "노바 엔젤릭버스터 슈트(여)",
@@ -9143,7 +9305,23 @@
       "aliases": [
         "영웅 루미너스 로브 (남)"
       ],
-      "updatedAt": "2026-12-22T15:15:15.935Z"
+      "updatedAt": "2026-12-22T15:15:15.935Z",
+      "marketPriceMeso": 376666666,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-21",
+      "marketPriceFrom": {
+        "latestMeso": 365666666,
+        "latestDate": "2026-12-21",
+        "median3Meso": 376666666,
+        "sampleCount": 3,
+        "observedMaxMeso": 555555555
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:30:14.539Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 10,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 21
     },
     {
       "itemName": "영웅 은월 슈트(여)",
@@ -9526,7 +9704,23 @@
       "searchIndex": 143,
       "queueGroup": "packageDeferred",
       "collectedAt": "2026-12-22T15:09:45.672Z",
-      "updatedAt": "2026-12-22T15:09:45.672Z"
+      "updatedAt": "2026-12-22T15:09:45.672Z",
+      "marketPriceMeso": 499999998,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-25",
+      "marketPriceFrom": {
+        "latestMeso": 487777777,
+        "latestDate": "2026-12-25",
+        "median3Meso": 499999998,
+        "sampleCount": 3,
+        "observedMaxMeso": 499999999
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:30:27.908Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 39,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 22
     },
     {
       "itemName": "모험가 히어로 소드",
@@ -9570,7 +9764,23 @@
       "searchIndex": 145,
       "queueGroup": "packageDeferred",
       "collectedAt": "2026-12-22T15:10:09.176Z",
-      "updatedAt": "2026-12-22T15:10:09.176Z"
+      "updatedAt": "2026-12-22T15:10:09.176Z",
+      "marketPriceMeso": 429999998,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-19",
+      "marketPriceFrom": {
+        "latestMeso": 429999998,
+        "latestDate": "2026-12-19",
+        "median3Meso": 428888888,
+        "sampleCount": 3,
+        "observedMaxMeso": 429999998
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:30:46.332Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 16,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 23
     },
     {
       "itemName": "모험가 팔라딘 해머",
@@ -9645,18 +9855,22 @@
       "queueGroup": "packageDeferred",
       "collectedAt": "2026-12-22T15:17:13.375Z",
       "updatedAt": "2026-12-22T15:17:13.375Z",
-      "marketHistoryBasis": "최근 3개월 최고 체결가",
-      "marketHistorySaleCount": 18,
-      "marketHistoryCollectedAt": "2026-08-01T04:56:31.104Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 63,
+      "marketHistoryCollectedAt": "2026-12-25T15:29:34.144Z",
       "marketHistoryStatus": "verified",
-      "marketHistoryObservedMaxMeso": 487000000,
-      "marketHistoryNote": "최고 체결가 487,000,000 · 오늘 최저 매물가 유지",
-      "marketPriceMeso": 487000000,
-      "marketPriceBasis": "legacyMax",
-      "marketPriceAt": "2026-08-01",
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketPriceMeso": 439988888,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-25",
       "marketPriceFrom": {
-        "note": "최근 3개월 최고 체결가 · 체결 내역 미확보 · 과대평가 가능"
-      }
+        "latestMeso": 439988888,
+        "latestDate": "2026-12-25",
+        "median3Meso": 355550000,
+        "sampleCount": 3,
+        "observedMaxMeso": 439988888
+      },
+      "marketHistorySearchIndex": 18
     },
     {
       "itemName": "모험가 불독 완드",
@@ -9670,7 +9884,23 @@
       "searchIndex": 155,
       "queueGroup": "packageDeferred",
       "collectedAt": "2026-12-22T15:12:07.575Z",
-      "updatedAt": "2026-12-22T15:12:07.575Z"
+      "updatedAt": "2026-12-22T15:12:07.575Z",
+      "marketPriceMeso": 500000000,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-25",
+      "marketPriceFrom": {
+        "latestMeso": 500000000,
+        "latestDate": "2026-12-25",
+        "median3Meso": 287777777,
+        "sampleCount": 3,
+        "observedMaxMeso": 500000000
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:56:06.873Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 49,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 25
     },
     {
       "itemName": "모험가 패스파인더 슈트",
@@ -9684,7 +9914,23 @@
       "searchIndex": 129,
       "queueGroup": "packageDeferred",
       "collectedAt": "2026-12-22T15:07:01.219Z",
-      "updatedAt": "2026-12-22T15:07:01.219Z"
+      "updatedAt": "2026-12-22T15:07:01.219Z",
+      "marketPriceMeso": 218755555,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-25",
+      "marketPriceFrom": {
+        "latestMeso": 211100000,
+        "latestDate": "2026-12-25",
+        "median3Meso": 218755555,
+        "sampleCount": 3,
+        "observedMaxMeso": 219677777
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:29:46.541Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 52,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 19
     },
     {
       "itemName": "모험가 비숍 로브(여)",
@@ -9718,7 +9964,23 @@
       "aliases": [
         "모험가 신궁 슈트 (여)"
       ],
-      "updatedAt": "2026-12-22T15:13:18.245Z"
+      "updatedAt": "2026-12-22T15:13:18.245Z",
+      "marketPriceMeso": 90000000,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-17",
+      "marketPriceFrom": {
+        "latestMeso": 88888888,
+        "latestDate": "2026-12-17",
+        "median3Meso": 90000000,
+        "sampleCount": 3,
+        "observedMaxMeso": 120000000
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:56:48.550Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 6,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 28
     },
     {
       "itemName": "모험가 썬콜 로브(남)",
@@ -9818,19 +10080,35 @@
     {
       "itemName": "모험가 신궁 슈트(남)",
       "query": "모험가 신궁 슈트 (남)",
-      "listingLowestMeso": 111111111,
-      "listingLowestText": "1억 1111만 1111",
-      "resultCount": 6,
+      "listingLowestMeso": 149999999,
+      "listingLowestText": "149999999",
+      "resultCount": 5,
       "status": "ok",
-      "filter": "캐시",
-      "searchAccount": 1,
-      "searchIndex": 84,
+      "filter": "정확일치 · 개당 낮은 가격순",
+      "searchAccount": 3,
+      "searchIndex": 3,
       "queueGroup": "packageDeferred",
-      "collectedAt": "2026-07-27T14:39:52.917Z",
+      "collectedAt": "2026-12-25T15:26:10.908Z",
       "aliases": [
         "모험가 신궁 슈트 (남)"
       ],
-      "updatedAt": "2026-07-27T14:43:14.247Z"
+      "updatedAt": "2026-12-25T15:26:10.908Z",
+      "marketPriceMeso": 199990000,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-11-17",
+      "marketPriceFrom": {
+        "latestMeso": 199990000,
+        "latestDate": "2026-11-17",
+        "median3Meso": 199990000,
+        "sampleCount": 1,
+        "observedMaxMeso": 199990000
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:57:01.808Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 1,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 29
     },
     {
       "itemName": "모험가 팔라딘 아머",
@@ -9988,19 +10266,35 @@
     {
       "itemName": "모험가 바이퍼 갑옷(남)",
       "query": "모험가 바이퍼 갑옷 (남)",
-      "listingLowestMeso": 348888888,
-      "listingLowestText": "3억 4888만 8888",
-      "resultCount": 6,
+      "listingLowestMeso": 266666666,
+      "listingLowestText": "266666666",
+      "resultCount": 10,
       "status": "ok",
-      "filter": "캐시",
-      "searchAccount": 2,
+      "filter": "정확일치 · 개당 낮은 가격순",
+      "searchAccount": 3,
       "searchIndex": 1,
       "queueGroup": "packageDeferred",
-      "collectedAt": "2026-07-27T14:46:34.596Z",
+      "collectedAt": "2026-12-25T15:25:46.287Z",
       "aliases": [
         "모험가 바이퍼 갑옷 (남)"
       ],
-      "updatedAt": "2026-07-27T15:01:43.529Z"
+      "updatedAt": "2026-12-25T15:25:46.287Z",
+      "marketPriceMeso": 277767777,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-23",
+      "marketPriceFrom": {
+        "latestMeso": 277767777,
+        "latestDate": "2026-12-23",
+        "median3Meso": 244444444,
+        "sampleCount": 3,
+        "observedMaxMeso": 277767777
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:27:41.935Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 13,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 9
     },
     {
       "itemName": "모험가 섀도어 단검",
@@ -10049,19 +10343,35 @@
     {
       "itemName": "모험가 바이퍼 갑옷(여)",
       "query": "모험가 바이퍼 갑옷 (여)",
-      "listingLowestMeso": 322000000,
-      "listingLowestText": "3억 2200만",
-      "resultCount": 2,
+      "listingLowestMeso": 97999999,
+      "listingLowestText": "97999999",
+      "resultCount": 3,
       "status": "ok",
-      "filter": "캐시",
-      "searchAccount": 2,
-      "searchIndex": 4,
+      "filter": "정확일치 · 개당 낮은 가격순",
+      "searchAccount": 3,
+      "searchIndex": 2,
       "queueGroup": "packageDeferred",
-      "collectedAt": "2026-07-27T14:47:00.068Z",
+      "collectedAt": "2026-12-25T15:25:58.017Z",
       "aliases": [
         "모험가 바이퍼 갑옷 (여)"
       ],
-      "updatedAt": "2026-07-27T15:01:43.529Z"
+      "updatedAt": "2026-12-25T15:25:58.017Z",
+      "marketPriceMeso": 239000000,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-25",
+      "marketPriceFrom": {
+        "latestMeso": 97969999,
+        "latestDate": "2026-12-25",
+        "median3Meso": 239000000,
+        "sampleCount": 3,
+        "observedMaxMeso": 239999999
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:27:54.256Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 7,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 10
     },
     {
       "itemName": "모험가 바이퍼 너클",
@@ -10075,7 +10385,23 @@
       "searchIndex": 178,
       "queueGroup": "packageDeferred",
       "collectedAt": "2026-12-22T15:16:38.156Z",
-      "updatedAt": "2026-12-22T15:16:38.156Z"
+      "updatedAt": "2026-12-22T15:16:38.156Z",
+      "marketPriceMeso": 375000000,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-19",
+      "marketPriceFrom": {
+        "latestMeso": 375000000,
+        "latestDate": "2026-12-19",
+        "median3Meso": 373737373,
+        "sampleCount": 3,
+        "observedMaxMeso": 375000000
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:28:06.322Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 11,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 11
     },
     {
       "itemName": "모험가 섀도어 부츠",
@@ -10243,7 +10569,23 @@
       "searchIndex": 128,
       "queueGroup": "packageDeferred",
       "collectedAt": "2026-12-22T15:06:49.484Z",
-      "updatedAt": "2026-12-22T15:06:49.484Z"
+      "updatedAt": "2026-12-22T15:06:49.484Z",
+      "marketPriceMeso": 38760000,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-25",
+      "marketPriceFrom": {
+        "latestMeso": 38760000,
+        "latestDate": "2026-12-25",
+        "median3Meso": 38760000,
+        "sampleCount": 3,
+        "observedMaxMeso": 38760000
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:29:58.503Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 49,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 20
     },
     {
       "itemName": "모험가 나이트로드 부츠",
@@ -10366,7 +10708,23 @@
       "searchIndex": 144,
       "queueGroup": "packageDeferred",
       "collectedAt": "2026-12-22T15:09:57.436Z",
-      "updatedAt": "2026-12-22T15:09:57.436Z"
+      "updatedAt": "2026-12-22T15:09:57.436Z",
+      "marketPriceMeso": 33333333,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-22",
+      "marketPriceFrom": {
+        "latestMeso": 20000000,
+        "latestDate": "2026-12-22",
+        "median3Meso": 33333333,
+        "sampleCount": 3,
+        "observedMaxMeso": 66666666
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:57:13.748Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 9,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 30
     },
     {
       "itemName": "모험가 불독 부츠(여)",
@@ -10478,7 +10836,23 @@
       "searchIndex": 179,
       "queueGroup": "packageDeferred",
       "collectedAt": "2026-12-22T15:16:49.888Z",
-      "updatedAt": "2026-12-22T15:16:49.888Z"
+      "updatedAt": "2026-12-22T15:16:49.888Z",
+      "marketPriceMeso": 50888888,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-23",
+      "marketPriceFrom": {
+        "latestMeso": 50888888,
+        "latestDate": "2026-12-23",
+        "median3Meso": 50888888,
+        "sampleCount": 3,
+        "observedMaxMeso": 50888888
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:28:18.822Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 10,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 12
     },
     {
       "itemName": "모험가 캐논슈터 부츠",
@@ -11444,7 +11818,23 @@
       "searchAccount": 3,
       "searchIndex": 192,
       "collectedAt": "2026-12-22T15:20:25.663Z",
-      "updatedAt": "2026-12-22T15:20:25.663Z"
+      "updatedAt": "2026-12-22T15:20:25.663Z",
+      "marketPriceMeso": 97000000,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-25",
+      "marketPriceFrom": {
+        "latestMeso": 97000000,
+        "latestDate": "2026-12-25",
+        "median3Meso": 97000000,
+        "sampleCount": 3,
+        "observedMaxMeso": 99999999
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:27:17.709Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 61,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 7
     },
     {
       "itemName": "묵빛 갓",
@@ -11634,7 +12024,23 @@
       "searchAccount": 3,
       "searchIndex": 142,
       "collectedAt": "2026-12-22T15:09:33.937Z",
-      "updatedAt": "2026-12-22T15:09:33.937Z"
+      "updatedAt": "2026-12-22T15:09:33.937Z",
+      "marketPriceMeso": 99999999,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-20",
+      "marketPriceFrom": {
+        "latestMeso": 99999999,
+        "latestDate": "2026-12-20",
+        "median3Meso": 99999999,
+        "sampleCount": 3,
+        "observedMaxMeso": 144444444
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:57:29.389Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 24,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 31
     },
     {
       "itemName": "아니마 라라 뿔",
@@ -11785,7 +12191,23 @@
       "collectedAt": "2026-12-22T15:13:30.007Z",
       "listingLowestMeso": 588888888,
       "listingLowestText": "588888888",
-      "updatedAt": "2026-12-22T15:13:30.007Z"
+      "updatedAt": "2026-12-22T15:13:30.007Z",
+      "marketPriceMeso": 666666666,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-25",
+      "marketPriceFrom": {
+        "latestMeso": 666666666,
+        "latestDate": "2026-12-25",
+        "median3Meso": 666666655,
+        "sampleCount": 3,
+        "observedMaxMeso": 666666666
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:33:29.636Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 68,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 24
     },
     {
       "itemId": "cashshop-638-boutique-gift",
@@ -12594,13 +13016,34 @@
     {
       "itemName": "노바 엔젤릭버스터 윙",
       "query": "노바 엔젤릭버스터 윙",
-      "listingLowestMeso": 0,
-      "resultCount": 0,
-      "status": "unverified",
-      "filter": "캐시",
+      "listingLowestMeso": 164333333,
+      "resultCount": 7,
+      "status": "ok",
+      "filter": "정확일치 · 개당 낮은 가격순",
       "queueGroup": "dailyPriority",
       "addedAt": "2026-12-13",
-      "addedReason": "가격 행이 없어 감사 큐에 잡히지 않던 구성품"
+      "addedReason": "가격 행이 없어 감사 큐에 잡히지 않던 구성품",
+      "marketPriceMeso": 174999999,
+      "marketPriceBasis": "recentSale",
+      "marketPriceAt": "2026-12-25",
+      "marketPriceFrom": {
+        "latestMeso": 160000000,
+        "latestDate": "2026-12-25",
+        "median3Meso": 174999999,
+        "sampleCount": 3,
+        "observedMaxMeso": 177766666
+      },
+      "marketHistoryStatus": "verified",
+      "marketHistoryCollectedAt": "2026-12-25T15:57:54.220Z",
+      "marketHistoryBasis": "최근 체결가와 최근 3건 중앙값 중 높은 쪽",
+      "marketHistorySaleCount": 30,
+      "marketHistoryNote": "최신 판매 시간순 · 개당 체결가 · 최근 3건 표본",
+      "marketHistorySearchIndex": 33,
+      "listingLowestText": "164333333",
+      "collectedAt": "2026-12-25T15:58:08.898Z",
+      "updatedAt": "2026-12-25T15:58:08.898Z",
+      "searchIndex": 34,
+      "searchAccount": 3
     },
     {
       "itemName": "아니마 라라 비단옷(남)",
@@ -14683,35 +15126,26 @@
   "lastSearchRun": {
     "date": "2026-12-26",
     "searchLimit": 100,
-    "totalSearches": 62,
-    "capturedSearches": 62,
-    "listingSearches": 31,
-    "marketHistorySearches": 31,
-    "okCount": 30,
-    "noListingCount": 1,
+    "totalSearches": 35,
+    "capturedSearches": 34,
+    "listingSearches": 5,
+    "marketHistorySearches": 29,
+    "okCount": 5,
+    "noListingCount": 0,
     "uncapturedCount": 0,
-    "lostSearches": [],
+    "lostSearches": [
+      {
+        "itemName": "모험가 불독 완드",
+        "axis": "market",
+        "reason": "탭이 멈춰 결과를 읽지 못함(다시 조회함)",
+        "kstDate": "2026-12-26"
+      }
+    ],
     "accountComplete": true,
     "dailyPriorityComplete": true,
     "queueMode": "daily_tradable_nonpackage_then_top_rank_two_axis",
-    "completedAt": "2026-12-25T15:48:24Z",
+    "completedAt": "2026-12-25T15:58:38Z",
     "pendingHistoryItems": [
-      {
-        "itemName": "모험가 패스파인더 부츠",
-        "previousMeso": 134800000,
-        "newMeso": 38888888,
-        "ratio": 0.2885,
-        "resultCount": 5,
-        "reason": "가격 급변 · 이번 회차 시세 미확인"
-      },
-      {
-        "itemName": "모험가 패스파인더 슈트",
-        "previousMeso": 54444444,
-        "newMeso": 219799999,
-        "ratio": 4.0371,
-        "resultCount": 5,
-        "reason": "가격 급변 · 이번 회차 시세 미확인"
-      },
       {
         "itemName": "데미안의 낙인",
         "previousMeso": 51990000,
@@ -14745,115 +15179,11 @@
         "reason": "가격 급변 · 이번 회차 시세 미확인"
       },
       {
-        "itemName": "모험가 보우마스터 부츠",
-        "previousMeso": 18877776,
-        "newMeso": 49888888,
-        "ratio": 2.6427,
-        "resultCount": 8,
-        "reason": "가격 급변 · 이번 회차 시세 미확인"
-      },
-      {
-        "itemName": "모험가 신궁 부츠",
-        "previousMeso": 25555555,
-        "newMeso": 70000000,
-        "ratio": 2.7391,
-        "resultCount": 7,
-        "reason": "가격 급변 · 이번 회차 시세 미확인"
-      },
-      {
-        "itemName": "찬란한 흉성 케이프",
-        "previousMeso": 233333333,
-        "newMeso": 439999999,
-        "ratio": 1.8857,
-        "resultCount": 9,
-        "reason": "가격 급변 · 이번 회차 시세 미확인"
-      },
-      {
-        "itemName": "도달한 진리",
-        "previousMeso": 41414141,
-        "newMeso": 85555555,
-        "ratio": 2.0659,
-        "resultCount": 9,
-        "reason": "가격 급변 · 이번 회차 시세 미확인"
-      },
-      {
-        "itemName": "림보 슈즈",
-        "previousMeso": 12222222,
-        "newMeso": 42000000,
-        "ratio": 3.4364,
-        "resultCount": 6,
-        "reason": "가격 급변 · 이번 회차 시세 미확인"
-      },
-      {
-        "itemName": "림보 슈트",
-        "previousMeso": 42221111,
-        "newMeso": 98000000,
-        "ratio": 2.3211,
-        "resultCount": 4,
-        "reason": "가격 급변 · 이번 회차 시세 미확인"
-      },
-      {
-        "itemName": "모험가 신궁 슈트(여)",
-        "previousMeso": 258000000,
-        "newMeso": 90000000,
-        "ratio": 0.3488,
-        "resultCount": 6,
-        "reason": "가격 급변 · 이번 회차 시세 미확인"
-      },
-      {
         "itemName": "모험가 불독 부츠(여)",
         "previousMeso": 58888888,
         "newMeso": 88888888,
         "ratio": 1.5094,
         "resultCount": 7,
-        "reason": "가격 급변 · 이번 회차 시세 미확인"
-      },
-      {
-        "itemName": "영웅 루미너스 로브(남)",
-        "previousMeso": 143211111,
-        "newMeso": 333000000,
-        "ratio": 2.3252,
-        "resultCount": 5,
-        "reason": "가격 급변 · 이번 회차 시세 미확인"
-      },
-      {
-        "itemName": "데미안 슈즈",
-        "previousMeso": 29997900,
-        "newMeso": 55311111,
-        "ratio": 1.8438,
-        "resultCount": 6,
-        "reason": "가격 급변 · 이번 회차 시세 미확인"
-      },
-      {
-        "itemName": "데미안 슈트",
-        "previousMeso": 300000000,
-        "newMeso": 597777777,
-        "ratio": 1.9926,
-        "resultCount": 2,
-        "reason": "가격 급변 · 이번 회차 시세 미확인"
-      },
-      {
-        "itemName": "모험가 바이퍼 너클",
-        "previousMeso": 189000000,
-        "newMeso": 350000000,
-        "ratio": 1.8519,
-        "resultCount": 6,
-        "reason": "가격 급변 · 이번 회차 시세 미확인"
-      },
-      {
-        "itemName": "모험가 바이퍼 부츠",
-        "previousMeso": 21900000,
-        "newMeso": 50990000,
-        "ratio": 2.3283,
-        "resultCount": 8,
-        "reason": "가격 급변 · 이번 회차 시세 미확인"
-      },
-      {
-        "itemName": "모험가 패스파인더 활",
-        "previousMeso": 250000000,
-        "newMeso": 439999998,
-        "ratio": 1.76,
-        "resultCount": 10,
         "reason": "가격 급변 · 이번 회차 시세 미확인"
       },
       {
@@ -14875,10 +15205,10 @@
     ],
     "priceChangeFlags": [
       {
-        "itemName": "여제 시그너스 슈즈",
-        "previousMeso": 50000000,
-        "newMeso": 12000000,
-        "ratio": 0.24,
+        "itemName": "모험가 바이퍼 갑옷(여)",
+        "previousMeso": 322000000,
+        "newMeso": 97999999,
+        "ratio": 0.3043,
         "sameRunMarketChecked": true,
         "status": "cross_checked"
       }
@@ -14887,17 +15217,17 @@
     "accounts": [
       {
         "searchAccount": 3,
-        "screenSearches": 62
+        "screenSearches": 35
       }
     ],
     "segments": [
       {
         "kstDate": "2026-12-26",
-        "searches": 62
+        "searches": 35
       }
     ],
     "crossedMidnight": false,
-    "note": "챌린저스 월드 캐릭터에서 월드 통합 경매장 조회(스카니아와 같은 1그룹). 12/12 조사 뒤 2주가 되는 31개를 시세·매물 한 번씩 62건. 구매·판매 실행 없음."
+    "note": "챌린저스 월드 캐릭터에서 월드 통합 경매장 조회(스카니아와 같은 1그룹). 순위 위쪽 패키지에서 팔린 값이 비었거나 판매 시작 전 값만 있던 구성품 보강. 구매·판매 실행 없음."
   },
   "marketHistoryUpdatedAt": "2026-08-16T14:36:19.349Z",
   "manualUpdatedAt": "2026-07-19T13:13:10.024Z",
