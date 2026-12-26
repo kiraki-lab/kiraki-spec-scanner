@@ -2,6 +2,7 @@ import { tiers } from "./build-extra.mjs";
 import { BOSS_MISSIONS } from "./challengers-s5-data.mjs";
 import { entryLevel } from "./boss-entry.mjs";
 import { currentWeek } from "./emblem.mjs";
+import { bossRoutes } from "./boss-routes.mjs";
 import { recBuilds } from "./rec-builds-data.mjs";
 import { expUnits, scoreGoal } from "./challengers-score.mjs";
 import { summary } from "./view-model.mjs";
@@ -9,8 +10,9 @@ import { summary } from "./view-model.mjs";
 const missions = new Map(BOSS_MISSIONS.map(m => [m.id, m]));
 
 export const groups = tiers.map(tier => ({
-  ...tier, builds: recBuilds.filter(plan => plan.tier === tier.id)
-    .sort((a, b) => Number(!a.weeks.length) - Number(!b.weeks.length) || a.name.localeCompare(b.name, "ko")),
+  ...tier, builds: [...bossRoutes.filter(plan => plan.tier === tier.id),
+    ...recBuilds.filter(plan => plan.tier === tier.id)
+      .sort((a, b) => Number(!a.weeks.length) - Number(!b.weeks.length) || a.name.localeCompare(b.name, "ko"))],
 })).filter(group => group.builds.length);
 
 // 고른 빌드가 없고 목표 티어의 빌드도 없으면 다른 티어를 대신 보여 주지 않고 null 을 준다.

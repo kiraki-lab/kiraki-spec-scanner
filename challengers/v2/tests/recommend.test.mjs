@@ -5,6 +5,8 @@ import { BOSS_MISSIONS, LEVEL_MISSIONS, TIERS } from "../lib/challengers-s5-data
 import { bossLabel, tierNames } from "../lib/build-extra.mjs";
 import { newBuild } from "../lib/state.mjs";
 import { recBuilds } from "../lib/rec-builds-data.mjs";
+import { bossRoutes } from "../lib/boss-routes.mjs";
+import { clearUpTo } from "../lib/boss-order.mjs";
 import { compareBuild, groups, matchGoal, planOutcome, selection } from "../lib/recommend.mjs";
 import { recommendView } from "../lib/recommend-view.mjs";
 
@@ -117,7 +119,8 @@ test("목표만 있는 빌드는 주차와 무관하게 하위 난이도까지 �
 });
 
 test("주차 빌드부터 이름순으로 정렬하고 레벨만 있는 계획은 보스 목표가 없다고 알린다", () => {
-  for (const { builds } of groups) {
+  for (const { builds: all } of groups) {
+    const builds = all.filter(p => !p.last);
     const ordered = [true, false].flatMap(weekly => builds.filter(p => !!p.weeks.length === weekly)
       .map(p => p.name).sort((a, b) => a.localeCompare(b, "ko")));
     assert.deepEqual(builds.map(p => p.name), ordered);
@@ -177,7 +180,7 @@ test("보스 비교는 이번 주까지 중복 없이 세고 점수 설정과 �
 });
 
 test("티어 칩은 빌드가 있는 순서대로 나오고 첫 선택과 목표 변경은 구분된다", () => {
-  const ids = TIERS.filter(t => recBuilds.some(p => p.tier === t.id)).map(t => t.id);
+  const ids = TIERS.filter(t => [...bossRoutes, ...recBuilds].some(p => p.tier === t.id)).map(t => t.id);
   const html = recommendView(me, null, week1);
   assert.deepEqual([...html.matchAll(/data-action="rec-tier" data-value="(\w+)"/g)].map(m => m[1]), ids);
   // 전에는 빌드가 없는 티어에서 말없이 첫 티어(브론즈)를 보여 줬다.
@@ -286,8 +289,8 @@ test("빌드를 다 따라 해도 티어 점수가 모자라면 모자란 점수
   const plain = html => html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
   const level = id => ({ hilde: { normal: 270, hard: 280, extreme: 285 }[id.split(".")[1]], kalos: 265, adversary: 270,
     kaling: 275, bellona: 280, brilliantOmen: 280 })[id.split(".")[0]] ?? 260;
-  const first = selection("bronze").plan;
-  assert.match(plain(recommendView(newBuild(), null, week1)),
+  const first = selection("bronze", "d-1215-bronze").plan;
+  assert.match(plain(recommendView(newBuild(), first.key, week1)),
     /이것만으로는 티어 점수가 모자라요\. 내 기록에 빌드를 다 더하면 260레벨에 4,000점이고, 브론즈까지 1,000점이 더 필요해요/);
   assert.equal(first.key, "d-1215-bronze");
   // 285레벨에 두 보스를 다 잡은 사람에게 「목표까지 0종」이라고 하던 빌드.
@@ -323,4 +326,25 @@ test("빌드를 다 따라 해도 티어 점수가 모자라면 모자란 점수
   // 50% 바로 아래 경험치는 50% 로 치지 않는다.
   const below = { ...newBuild(), character: { level: 285, exp: "49.99999999999999999" } };
   assert.equal(planOutcome(below, recBuilds.find(plan => plan.key === "l-1217-gm")).total, 100600);
+});
+
+test("어느 보스까지 갈래는 여기까지 다 잡음과 같은 묶음이고 적힌 레벨에서 그 티어가 된다", () => {
+  assert.equal(new Set(bossRoutes.map(p => p.key)).size, bossRoutes.length);
+  assert.deepEqual([...new Set(bossRoutes.map(p => p.tier))], ["bronze", "silver", "gold", "platinum", "emerald"]);
+  for (const plan of bossRoutes) {
+    const blank = { ...newBuild(), character: { level: plan.goal.level, exp: "0" } };
+    assert.deepEqual(plan.goal.bosses.toSorted(), clearUpTo(blank, plan.last).build.bossClears.toSorted());
+    assert.equal(plan.goal.bosses.at(-1), plan.last);
+    const result = planOutcome(newBuild(), plan);
+    assert.equal(result.total, plan.points);
+    assert.ok(result.reached, plan.key);
+    // 두 레벨을 낮추면 닿지 않는다. 적은 레벨이 부풀려지지 않았다는 뜻이다. 브론즈는 시작 레벨이다.
+    if (plan.goal.level > 260) assert.ok(!planOutcome(newBuild(), { ...plan, goal: { ...plan.goal, level: plan.goal.level - 2 } }).reached, plan.key);
+    const view = recommendView(newBuild(), plan.key, week1);
+    assert.match(view, /<h3>어느 보스까지<\/h3>/);
+    assert.match(view, /<b>여기까지<\/b>/);
+    assert.doesNotMatch(view.split("rec-outcome")[1].split("</p>")[0], /모자라요/);
+  }
+  assert.equal(selection("gold").plan.key, "to-gold-276");
+  assert.doesNotMatch(recommendView(me, "b-1215-master", week1), /어느 보스까지/);
 });
