@@ -5,7 +5,7 @@ import { applyPlan } from "./view-model.mjs";
 
 // 챌린저스 상점. 순서는 게임 화면 그대로이고 art 는 art/shop.webp 안의 자리다.
 // price 는 한 번 살 때 드는 코인, limit 은 메이플ID마다 시즌 동안 살 수 있는 횟수(null 이면 제한 없음), step 은 단추 한 번에 바뀌는 수.
-// local 은 들고 있으면 월드 리프를 할 수 없는 물건, pick 은 공략에서 먼저 또는 나중에 사라고 권하는 물건.
+// local 은 들고 있으면 월드 리프를 할 수 없는 물건, pick 은 먼저 또는 나중에 사라고 권하는 물건이고, cube 와 weapon 은 쓸 곳이 있을 때만 먼저 산다.
 const item = (id, art, name, price, limit, step = 1, more = {}) => Object.freeze({ id, art, name, price, limit, step, ...more });
 
 export const NORMAL = Object.freeze([
@@ -17,9 +17,9 @@ export const NORMAL = Object.freeze([
   item("blackFlame", 5, "카르마 검은 환생의 불꽃", 50, 1000, 10),
   item("fragment", 6, "솔 에르다 조각", 40, 500, 10, { pick: "first" }),
   item("erda", 7, "솔 에르다", 2000, 5, 1, { pick: "last" }),
-  item("gold", 8, "메멘토 골드 큐브 (200제)", 100, 50, 10, { local: true, pick: "first" }),
-  item("silver", 9, "메멘토 실버 큐브 (200제)", 50, 500, 10, { local: true }),
-  item("bronze", 10, "카르마 브론즈 에디셔널 큐브", 20, 1000, 10, { local: true }),
+  item("gold", 8, "메멘토 골드 큐브 (200제)", 100, 50, 10, { local: true, pick: "weapon" }),
+  item("silver", 9, "메멘토 실버 큐브 (200제)", 50, 500, 10, { local: true, pick: "cube" }),
+  item("bronze", 10, "카르마 브론즈 에디셔널 큐브", 20, 1000, 10, { local: true, pick: "cube" }),
   item("petScroll", 11, "펫장비 주문서 선택권", 500, 100),
   item("epic", 12, "에픽 잠재능력 부여 스크롤 100%", 150, 30),
   item("additional", 13, "에디셔널 잠재능력 부여 스크롤 100%", 150, 30),
@@ -67,8 +67,39 @@ export const readCount = text => Number.parseInt(text.replace(/[,\s]/g, ""), 10)
 
 export const emptyShop = ({ shop, ...build }) => build;
 
-// 장비에 쓰는 것부터 담고, 남는 코인으로 조각을 담는다. 이미 담은 수는 줄이지 않는다.
-const FIRST = [["gold", "star17", "fragment"], ["advFragment", "black", "white"]];
+// 가진 코인은 빌드나 공유 주소와 별개로 이 브라우저에서만 기억한다.
+const choiceKey = "kiraki-challengers-s5:shop-coins";
+export const coinAmounts = [30000, 35000, 40000];
+
+export function readCoinAmount(text) {
+  const digits = text.trim();
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(digits)) return null;
+  const amount = Number(digits.replaceAll(",", ""));
+  return amount <= 200000 ? amount : null;
+}
+
+export function loadCoinChoice(host = globalThis) {
+  try {
+    const value = host.localStorage.getItem(choiceKey);
+    if (value === "now") return value;
+    if (value !== null && /^(0|[1-9]\d*)$/.test(value)) return readCoinAmount(value) ?? "season";
+  } catch { /* 저장소가 막혀 있어도 처음 선택으로 시작한다. */ }
+  return "season";
+}
+
+export function saveCoinChoice(choice, host = globalThis) {
+  try { host.localStorage.setItem(choiceKey, String(choice)); }
+  catch { /* 지금 화면의 선택은 유지한다. */ }
+}
+
+export function shopFunds(choice, now, later) {
+  if (choice === "now") return { name: "지금 모은 코인", coins: now.total, advCoins: now.advCoins, left: later.left };
+  if (choice === "season") return { name: "시즌 끝까지 모을 코인", coins: later.coins, advCoins: later.advCoins };
+  return { coins: choice, advCoins: later.advCoins };
+}
+
+// 조각, 17성 강화권 순서로 담는다. 쓸 곳이 있을 때만 사는 큐브는 담지 않고, 이미 담은 수는 줄이지 않는다.
+const FIRST = [["fragment", "star17"], ["advFragment", "black", "white"]];
 export function fillFirst(build, { coins, advCoins }) {
   for (const [i, ids] of FIRST.entries()) {
     for (const id of ids) {

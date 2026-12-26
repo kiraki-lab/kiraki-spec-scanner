@@ -1,10 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ADVANCED, emptyShop, fillFirst, forecast, NORMAL, readCount, setCount, shopCost, UNLIMITED } from "../lib/coin-shop.mjs";
+import {
+  ADVANCED, emptyShop, fillFirst, forecast, loadCoinChoice, NORMAL, readCoinAmount, readCount,
+  saveCoinChoice, setCount, shopCost, shopFunds, UNLIMITED,
+} from "../lib/coin-shop.mjs";
 import { BOSS_MISSIONS, LEVEL_MISSIONS, SEASON_MISSIONS, TIERS } from "../lib/challengers-s5-data.mjs";
 import { pathOf } from "../lib/path.mjs";
-import { seasonText, shopSummary, shopView } from "../lib/shop-view.mjs";
-import { decodeBuild, encodeBuild, newBuild, validateBuild } from "../lib/state.mjs";
+import { coinChoices, earnSummary, seasonText, shopSummary, shopView, syncCoinChoices } from "../lib/shop-view.mjs";
+import { decodeBuild, encodeBuild, newBuild, storageKey, validateBuild } from "../lib/state.mjs";
 import { summary } from "../lib/view-model.mjs";
 
 const start = new Date("2026-12-17T10:00:00+09:00");
@@ -87,9 +90,9 @@ test("시즌이 끝날 때 코인은 고른 길, 남은 주, 체크한 시즌 �
 test("먼저 살 것은 코인 안에서만 담고, 이미 담은 것은 줄이지 않는다", () => {
   const build = newBuild();
   const rich = fillFirst(build, { coins: 1e6, advCoins: 1e6 });
-  assert.deepEqual(rich.shop, { gold: 50, star17: 3, fragment: 500, advFragment: 20, black: 20, white: 20 });
-  assert.deepEqual(shopCost(rich), { coins: 34000, advCoins: 80 });
-  assert.deepEqual(fillFirst(build, { coins: 15050, advCoins: 25 }).shop, { gold: 50, star17: 3, fragment: 26, advFragment: 20, black: 5 });
+  assert.deepEqual(rich.shop, { fragment: 500, star17: 3, advFragment: 20, black: 20, white: 20 });
+  assert.deepEqual(shopCost(rich), { coins: 29000, advCoins: 80 });
+  assert.deepEqual(fillFirst(build, { coins: 15050, advCoins: 25 }).shop, { fragment: 376, advFragment: 20, black: 5 });
   assert.equal(fillFirst(build, { coins: 0, advCoins: 0 }).shop, undefined);
   const mine = setCount(build, "blackFlame", 1000);
   assert.deepEqual(fillFirst(mine, { coins: 20000, advCoins: 0 }).shop, { blackFlame: 1000 });
@@ -101,17 +104,132 @@ test("먼저 살 것은 코인 안에서만 담고, 이미 담은 것은 줄이�
   }
 });
 
+test("큐브 셋에는 쓸 곳이 있을 때 먼저라고 적고 담기 단추로는 담지 않는다", () => {
+  const html = shopView(newBuild(), "");
+  const tag = name => html.split(`<b>${name}</b>`)[1].match(/^<span class="tag pick">([^<]+)</)?.[1];
+  assert.deepEqual(["솔 에르다 조각", "카르마 스타포스 17성 강화권 (160제)", "메멘토 골드 큐브 (200제)", "메멘토 실버 큐브 (200제)",
+    "카르마 브론즈 에디셔널 큐브"].map(tag), ["먼저", "먼저", "해방 무기면 먼저", "직작할 때 먼저", "직작할 때 먼저"]);
+  const { shop } = fillFirst(newBuild(), { coins: 1e6, advCoins: 0 });
+  assert.deepEqual(shop, { fragment: 500, star17: 3 });
+});
+
 test("화면 글에 빈 값이 없고 남는 코인과 모자란 코인을 나눠 적는다", () => {
   const build = setCount(setCount(newBuild(), "fragment", 100), "black", 5);
   const have = later(build);
-  const html = shopSummary(build, { coins: 4000, advCoins: 3 }, have, "브론즈");
+  const html = earnSummary(build, { coins: 4000, advCoins: 3 }, have, "브론즈");
   assert.match(html, /0개 남음/);
   assert.match(html, /2개 부족/);
   assert.match(shopView(build, ""), /40 × 100 = <b>4,000<\/b>/);
   for (const text of [html, shopView(build, seasonText(have, "브론즈")), shopView(newBuild(), "")]) {
     assert.doesNotMatch(text, /undefined|NaN|null/);
   }
-  assert.doesNotMatch(shopSummary(newBuild(), { coins: 0, advCoins: 0 }, have, "브론즈"), /부족|남음/);
+  assert.doesNotMatch(earnSummary(newBuild(), { coins: 0, advCoins: 0 }, have, "브론즈"), /부족|남음/);
+});
+
+test("상점은 다 사려면 드는 코인을 먼저 보여 주고 가진 코인을 넘겨도 담는다", () => {
+  const build = setCount(setCount(newBuild(), "blackFlame", 800), "black", 5);
+  const html = shopSummary(build, { coins: 35000, advCoins: 3 });
+  assert.equal(html.match(/class="card /g).length, 2);
+  assert.match(html, /다 사려면<b>40,000개<\/b>.*가진 코인 <b>35,000개<\/b>.*→ .*5,000개 부족/s);
+  assert.match(html, /상급 코인 5개 필요 · 3개 보유 .*2개 부족/);
+  assert.doesNotMatch(html, /undefined|NaN|null|주간 성장 미션/);
+  assert.match(shopSummary(build, { coins: 40000, advCoins: 5 }), /0개 남음/);
+  assert.match(shopSummary(build, { coins: 40200, advCoins: 6 }), /200개 남음.*1개 남음/s);
+  assert.doesNotMatch(shopSummary(newBuild(), { coins: 0, advCoins: 0 }), /부족|남음/);
+});
+
+test("지금 모은 만큼일 때만 남은 주간 성장 미션으로 채울 수 있는지 알려 준다", () => {
+  const build = setCount(newBuild(), "star17", 1);
+  const view = (total, left, choice = "now") =>
+    shopSummary(build, shopFunds(choice, { total, advCoins: 0 }, { coins: 0, advCoins: 1, left }));
+  assert.match(view(3000, 1), /지금 모은 코인 <b>3,000개/);
+  assert.match(view(0, 2, "season"), /시즌 끝까지 모을 코인 <b>0개/);
+  assert.match(view(0, 2, 30000), /가진 코인 <b>30,000개/);
+  assert.doesNotMatch(view(3000, 1), /상급 코인/);
+  assert.match(view(1500, 1), /주간 성장 미션 1번을 더 하면 돼요/);
+  assert.match(view(1499, 2), /주간 성장 미션 2번을 더 하면 돼요/);
+  assert.match(view(1499, 1), /주간 성장 미션만으로는 모자라요/);
+  assert.match(view(2999, 0), /주간 성장 미션만으로는 모자라요/);
+  for (const text of [view(3000, 1), view(3100, 1), view(0, 2, "season"), view(0, 2, 0)]) {
+    assert.doesNotMatch(text, /주간 성장 미션/);
+  }
+});
+
+test("먼저 살 것은 고른 코인 안에서 담고 상급 코인은 지금과 시즌 끝을 나눠 센다", () => {
+  const now = { total: 200, advCoins: 2 };
+  const end = { coins: 15000, advCoins: 25, left: 3 };
+  for (const [choice, coins, advCoins, spent] of [["now", 200, 2, 200], ["season", 15000, 25, 15000], [0, 0, 25, 0],
+    [23000, 23000, 25, 23000], [30000, 30000, 25, 29000], [40000, 40000, 25, 29000], [15321, 15321, 25, 15320]]) {
+    const funds = shopFunds(choice, now, end);
+    assert.deepEqual([funds.coins, funds.advCoins], [coins, advCoins]);
+    assert.deepEqual(shopCost(fillFirst(newBuild(), funds)), { coins: spent, advCoins });
+  }
+});
+
+test("가진 코인 단추와 세 티어의 주간 12번·시즌 0개 코인 범위를 표시한다", () => {
+  const html = coinChoices();
+  assert.deepEqual([...html.matchAll(/<button [^>]+>([^<]+)<\/button>/g)].map(match => match[1]),
+    ["지금 모은 만큼", "시즌 끝까지", "30,000", "35,000", "40,000"]);
+  assert.match(html, /id="coin-amount" type="text" inputmode="numeric"/);
+  assert.match(html, /주간 성장 미션 12번, 시즌 미션 0개/);
+  assert.match(html, /골드 27,000~29,600개.*플래티넘 30,200~32,200개.*에메랄드 34,800~37,300개/);
+});
+
+test("가진 코인은 고른 단추만 눌리고 입력 중인 칸과 글자는 그대로 둔다", () => {
+  const buttons = [...coinChoices().matchAll(/data-value="([^"]+)"/g)].map(([, value]) => ({
+    dataset: { value }, setAttribute(name, text) { assert.equal(name, "aria-pressed"); this.pressed = text; },
+  }));
+  let focused = false;
+  const input = { value: "", matches: selector => selector === ":focus" && focused };
+  const choices = {
+    childElementCount: 2, querySelectorAll: () => buttons, querySelector: () => input,
+    set innerHTML(_) { assert.fail("이미 만든 칸을 다시 만들었어요."); },
+  };
+  for (const choice of ["season", "now", 30000, 35000, 40000]) {
+    syncCoinChoices(choices, choice);
+    assert.deepEqual(buttons.filter(b => b.pressed === "true").map(b => b.dataset.value), [String(choice)]);
+    assert.equal(buttons.filter(b => b.pressed === "false").length, 4);
+  }
+  focused = true;
+  input.value = "01,234";
+  syncCoinChoices(choices, 1234);
+  assert.equal(input.value, "01,234");
+  assert.ok(buttons.every(b => b.pressed === "false"));
+  focused = false;
+  syncCoinChoices(choices, 1234);
+  assert.equal(input.value, "1,234");
+  syncCoinChoices(choices, 0);
+  assert.equal(input.value, "0");
+});
+
+test("가진 코인은 쉼표가 있는 0~200,000 정수만 읽는다", () => {
+  assert.deepEqual(["0", " 35,000 ", "0123", "200000", "200,000"].map(readCoinAmount), [0, 35000, 123, 200000, 200000]);
+  for (const bad of ["", " ", "1,2", ",", "-1", "1.5", "3만", "1e5", "200,001"]) assert.equal(readCoinAmount(bad), null);
+});
+
+test("가진 코인만 따로 저장하고 잘못된 값이나 저장소 오류가 있으면 시즌 끝까지로 시작한다", () => {
+  const build = newBuild();
+  const link = encodeBuild(build);
+  const values = new Map();
+  const host = { localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) } };
+  assert.equal(loadCoinChoice(host), "season");
+  for (const choice of ["now", "season", 30000, 35000, 40000, 0, 12345, 200000]) {
+    saveCoinChoice(choice, host);
+    assert.equal(loadCoinChoice(host), choice);
+    shopFunds(choice, summary(build).coins, later(build));
+    assert.equal(encodeBuild(build), link);
+  }
+  assert.equal(values.size, 1);
+  const [key] = values.keys();
+  assert.notEqual(key, storageKey);
+  for (const bad of ["", "null", "{}", "later", "-1", "1.5", "200001", "0xf", "1e4"]) {
+    values.set(key, bad);
+    assert.equal(loadCoinChoice(host), "season");
+  }
+  const blocked = { get localStorage() { throw new Error("blocked"); } };
+  assert.equal(loadCoinChoice(blocked), "season");
+  assert.doesNotThrow(() => saveCoinChoice("now", blocked));
+  assert.doesNotThrow(() => saveCoinChoice(35000, { localStorage: { setItem() { throw new Error("full"); } } }));
 });
 
 test("칸에 적은 소수와 음수는 큰 수로 바뀌지 않는다", () => {
