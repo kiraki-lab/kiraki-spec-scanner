@@ -299,6 +299,19 @@ dd, .gain, .loss { font-weight: 700; }
 #coin-sum { position: sticky; top: 0; z-index: 2; }
 #coin-sum em { display: block; font-style: normal; font-weight: 700; }
 #coin-sum small em { display: inline; margin-left: 4px; }
+#coin-sum.shop-sum { grid-template-columns: 1fr 1fr; row-gap: 0; align-items: center; padding-block: 12px; }
+#coin-sum.shop-sum .target b { font-size: 30px; line-height: 1.1; }
+#coin-sum .balance b { display: inline; margin-left: 6px; font-size: 20px; }
+#coin-sum .balance em { display: inline; font-size: 17px; }
+#coin-sum .weekly-hint { color: #fff; }
+#coin-choice .choose { margin-top: 0; }
+#coin-choice button, #coin-amount { min-height: 44px; }
+#coin-choice [aria-pressed=true] { background: var(--band); border-color: var(--band); color: #fff; }
+#coin-choice [aria-pressed=true]:hover { background: var(--flag); }
+#coin-amount { width: 120px; padding: 7px 12px; text-align: center; background: var(--bg); border: 1px solid var(--edge); border-radius: 6px; }
+#coin-amount:not(:placeholder-shown) { border-color: var(--band); box-shadow: inset 0 0 0 1px var(--band); font-weight: 700; }
+#coin-choice .hint { margin-top: 8px; }
+#coin-choice .hint span { white-space: nowrap; }
 #coins .seg { max-width: 420px; }
 #coins .seg button { min-height: 44px; }
 #coins .seg button:first-child { border-radius: 6px 0 0 6px; }
@@ -515,6 +528,16 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 2px 0; vertical-align:
   #coin-sum b { font-size: 17px; }
   #coin-sum small { font-size: 11px; }
   #coin-sum small em { margin: 0; }
+  #coin-sum.shop-sum { padding-block: 6px; }
+  #coin-sum.shop-sum .target b { font-size: 24px; }
+  #coin-sum .balance b { font-size: 16px; margin-left: 3px; }
+  #coin-sum .balance em { font-size: 14px; }
+  #coin-sum.shop-sum small { grid-column: 1 / -1; }
+  #coin-choice .choose { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #coin-choice strong { display: none; }
+  #coin-choice button:nth-of-type(-n+2) { grid-column: span 2; }
+  #coin-choice button, #coin-amount { width: 100%; padding-inline: 3px; font-size: 14px; }
+  #coin-choice .hint { font-size: 13px; }
   #coins .seg { max-width: none; }
   .shop-tools button { flex: 1; }
   .shop-tools .hint { margin: 2px 0 0; }

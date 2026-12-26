@@ -10,8 +10,11 @@ import { applyQuestion, capOptions, coinView, emblemView, rewards } from "./lib/
 import { clearsAt, pathOf, setBossClear, toggleSkip } from "./lib/path.mjs";
 import { boardView, columnsView, headline, tierBand } from "./lib/path-view.mjs";
 import { currentWeek, importFirstBosses } from "./lib/emblem.mjs";
-import { emptyShop, fillFirst, forecast, maxCount, readCount, setCount } from "./lib/coin-shop.mjs";
-import { seasonText, shopSummary, shopView } from "./lib/shop-view.mjs";
+import {
+  emptyShop, fillFirst, forecast, loadCoinChoice, maxCount, readCoinAmount, readCount,
+  saveCoinChoice, setCount, shopFunds,
+} from "./lib/coin-shop.mjs";
+import { earnSummary, seasonText, shopSummary, shopView, syncCoinChoices } from "./lib/shop-view.mjs";
 import { bossLabel } from "./lib/build-extra.mjs";
 import { clearUpTo } from "./lib/boss-order.mjs";
 import { drawCard } from "./lib/build-image.mjs";
@@ -41,6 +44,8 @@ let pendingSave, messageTimer, pendingRender = null;
 let pairPick = null;
 // 코인 탭에서 보는 쪽.
 let coinPage = "shop";
+let coinChoice = loadCoinChoice();
+let coinForecast;
 const build = () => shared ?? active(store).build;
 
 function warn(message) {
@@ -146,10 +151,32 @@ function renderRecommend(now, info) {
 
 const laterCoins = (data, info) => forecast(data, pathOf(data, pairPick), info.score.status === "reached", new Date());
 
+function renderShopFunds(data, info) {
+  syncCoinChoices(byId("coin-choice"), coinChoice);
+  byId("coin-sum").innerHTML = shopSummary(data, shopFunds(coinChoice, info.coins, coinForecast));
+}
+
+function chooseCoins(choice) {
+  if (coinChoice !== choice) {
+    coinChoice = choice;
+    saveCoinChoice(choice);
+  }
+  const data = build();
+  renderShopFunds(data, summary(data));
+}
+
 // 상점 목록은 한 번만 만들고 바뀐 곳만 고친다. 개수를 적다가 옆 단추를 눌러도 단추가 사라지지 않는다.
 function renderCoins(data, info) {
   const later = laterCoins(data, info);
-  byId("coin-sum").innerHTML = shopSummary(data, { coins: info.coins.total, advCoins: info.coins.advCoins }, later, info.goal.name);
+  byId("coin-sum").classList.toggle("shop-sum", coinPage === "shop");
+  byId("coin-choice").hidden = coinPage !== "shop";
+  if (coinPage === "shop") {
+    // 숫자를 적을 때마다 내 길을 다시 계산하지 않고, 빌드나 주차가 바뀔 때 갱신한다.
+    coinForecast = later;
+    renderShopFunds(data, info);
+  } else {
+    byId("coin-sum").innerHTML = earnSummary(data, { coins: info.coins.total, advCoins: info.coins.advCoins }, later, info.goal.name);
+  }
   for (const button of document.querySelectorAll('[data-action="coin-page"]')) {
     button.setAttribute("aria-pressed", String(button.dataset.value === coinPage));
   }
@@ -166,7 +193,10 @@ function renderCoins(data, info) {
     else if (el.matches("li")) old.className = el.className;
     else old.innerHTML = el.innerHTML;
   }
-  for (const input of next.content.querySelectorAll("input")) shop.querySelector(`[data-shop="${input.dataset.shop}"]`).value = input.value;
+  for (const input of next.content.querySelectorAll("[data-shop]")) {
+    const old = shop.querySelector(`[data-shop="${input.dataset.shop}"]`);
+    if (old !== document.activeElement && old.value !== input.value) old.value = input.value;
+  }
 }
 
 let lastWeek;
@@ -227,7 +257,7 @@ function renderPath(data, info) {
 
 const tabTitles = {
   emblem: () => ({ title: "도전의 문장", line: "매주 모은 문장으로 도전자의 장비를 몇 단계까지 키울 수 있는지 봐요." }),
-  coins: ({ coins }) => ({ title: `코인 <span class="hot">${number(coins.total)}개</span>`, line: "살 물건을 담으면 코인이 남는지 바로 보여요." }),
+  coins: ({ coins }) => ({ title: coinPage === "shop" ? "코인" : `코인 <span class="hot">${number(coins.total)}개</span>`, line: "살 물건을 담으면 코인이 남는지 바로 보여요." }),
   recommend: () => ({ title: "추천 빌드", line: "다른 빌드와 내 진행을 주차마다 견줘 봐요." }),
 };
 
@@ -436,6 +466,11 @@ async function importBackup(file) {
   notify("백업을 불러왔어요.");
 }
 
+document.addEventListener("input", event => {
+  if (event.target.id !== "coin-amount") return;
+  chooseCoins(readCoinAmount(event.target.value) ?? "season");
+});
+
 document.addEventListener("change", event => {
   const el = event.target;
   const data = build();
@@ -450,6 +485,14 @@ document.addEventListener("change", event => {
     return;
   }
   switch (el.id) {
+    case "coin-amount": {
+      const amount = readCoinAmount(el.value);
+      if (amount === null) {
+        if (el.value.trim()) notify("가진 코인은 0~200,000개로 적어 주세요.");
+        el.value = "";
+      }
+      return chooseCoins(amount ?? "season");
+    }
     case "emblem-week": return changeEmblem("week", el.value ? Number(el.value) : null);
     case "emblem-hunt": return changeEmblem("hunt", Number(el.value));
     case "emblem-top-up": return changeEmblem("topUp", el.checked);
@@ -531,13 +574,15 @@ document.addEventListener("click", async event => {
     case "skip": change(toggleSkip(data, value)); break;
     case "pair": pairPick = value; render(); break;
     case "coin-page": coinPage = value; render(); break;
+    case "coin-choice": chooseCoins(readCoinAmount(value) ?? value); break;
     case "buy": {
       const [id, by] = value.split(":");
       change(setCount(data, id, by === "max" ? maxCount(id) : (data.shop?.[id] ?? 0) + Number(by)));
       break;
     }
     case "fill": {
-      const next = fillFirst(data, laterCoins(data, summary(data)));
+      const info = summary(data);
+      const next = fillFirst(data, shopFunds(coinChoice, info.coins, laterCoins(data, info)));
       if (JSON.stringify(next.shop) === JSON.stringify(data.shop)) notify("더 담을 코인이 없거나 이미 다 담았어요.");
       else change(next);
       break;
@@ -657,7 +702,7 @@ for (const id of ["level", "exp"]) byId(id).addEventListener("keydown", event =>
   if (event.key === "Enter") event.target.blur();
 });
 document.addEventListener("keydown", event => {
-  if (event.key === "Enter" && event.target.dataset.shop) event.target.blur();
+  if (event.key === "Enter" && (event.target.dataset.shop || event.target.id === "coin-amount")) event.target.blur();
   if (event.key !== "Escape") return;
   if (byId("profile-menu").open) {
     byId("profile-menu").open = false;
