@@ -21,7 +21,8 @@ function card(plan, selected) {
   const first = plan.weeks.find(w => w.week === 1);
   const firstLevel = first?.level == null ? "—" : "Lv." + first.level;
   let detail;
-  if (plan.weeks.length === 1) detail = `1주차 목표 · ${firstLevel}`;
+  if (plan.last) detail = `보스 ${plan.goal.bosses.length}종 · ${number(plan.points)}점`;
+  else if (plan.weeks.length === 1) detail = `1주차 목표 · ${firstLevel}`;
   else if (plan.weeks.length) detail = `${plan.weeks.at(-1).week}주 계획 · 1주차 ${firstLevel}`;
   else detail = `목표 묶음 · 보스 ${plan.goal.bosses.length}종 · ${plan.goal.level == null ? "레벨 —" : "Lv." + plan.goal.level}`;
   const tags = plan.tags.map(tag =>
@@ -38,7 +39,7 @@ function levelGap(delta) {
   return Math.abs(delta) + "레벨 " + (delta > 0 ? "앞서요" : "뒤처져요");
 }
 
-function targetRow(row, week, myLevel) {
+function targetRow(row, week, myLevel, goalName) {
   const isGoal = row.week == null;
   const due = isGoal || row.week <= week;
   const bosses = row.bosses.map(({ id, done }) =>
@@ -49,7 +50,7 @@ function targetRow(row, week, myLevel) {
   else if (row.level != null && myLevel >= row.level) status = "레벨 달성";
   const exp = row.level == null || row.expPct == null ? "" : `<small>${row.expPct}%</small>`;
   return `<tr${row.week === week ? ' class="now" aria-current="true"' : ""}>
-    <td><b>${isGoal ? "목표 묶음" : row.week + "주차"}</b></td><td>${row.level ?? "—"}${exp}</td>
+    <td><b>${isGoal ? goalName : row.week + "주차"}</b></td><td>${row.level ?? "—"}${exp}</td>
     <td>${bosses.join(" ") || "—"}</td><td class="${due && left ? "loss" : ""}">${status}</td>
   </tr>`;
 }
@@ -103,8 +104,9 @@ export function recommendView(build, key, now, info) {
         <h2>${group.name} 빌드 ${group.builds.length}개</h2>
         <p class="hint">빌드를 고르면 목표와 내 진행도를 비교할 수 있어요.</p>
         <div class="rec-list">
+          ${list("어느 보스까지", group.builds.filter(p => p.last))}
           ${list("주차 목표", group.builds.filter(p => p.weeks.length))}
-          ${list("목표 묶음", group.builds.filter(p => !p.weeks.length))}
+          ${list("목표 묶음", group.builds.filter(p => !p.weeks.length && !p.last))}
         </div>
       </div>
       <div class="card">
@@ -112,7 +114,7 @@ export function recommendView(build, key, now, info) {
         <p class="hint">내가 잡은 보스에는 ✓가 붙어요.</p>
         <table aria-label="빌드 목표와 내 진행">
           <thead><tr><th>${goal ? "구분" : "주차"}</th><th>빌드 레벨</th><th>빌드가 잡는 보스</th><th>나</th></tr></thead>
-          <tbody>${targets.map(row => targetRow(row, week, myLevel)).join("")}</tbody>
+          <tbody>${targets.map(row => targetRow(row, week, myLevel, plan.last ? "여기까지" : "목표 묶음")).join("")}</tbody>
         </table>
         <button class="primary" data-action="rec-goal" data-value="${plan.key}"${build.goal === group.id ? " disabled" : ""}>이 빌드 목표 티어로 맞추기</button>
       </div>
