@@ -330,7 +330,8 @@ test("빌드를 다 따라 해도 티어 점수가 모자라면 모자란 점수
 
 test("어느 보스까지 갈래는 여기까지 다 잡음과 같은 묶음이고 적힌 레벨에서 그 티어가 된다", () => {
   assert.equal(new Set(bossRoutes.map(p => p.key)).size, bossRoutes.length);
-  assert.deepEqual([...new Set(bossRoutes.map(p => p.tier))], ["bronze", "silver", "gold", "platinum", "emerald"]);
+  assert.deepEqual([...new Set(bossRoutes.map(p => p.tier))], ["bronze", "silver", "gold", "platinum", "emerald",
+    "sapphire", "diamond", "master", "grandmaster", "ranking"]);
   for (const plan of bossRoutes) {
     const blank = { ...newBuild(), character: { level: plan.goal.level, exp: "0" } };
     assert.deepEqual(plan.goal.bosses.toSorted(), clearUpTo(blank, plan.last).build.bossClears.toSorted());
@@ -338,13 +339,17 @@ test("어느 보스까지 갈래는 여기까지 다 잡음과 같은 묶음이�
     const result = planOutcome(newBuild(), plan);
     assert.equal(result.total, plan.points);
     assert.ok(result.reached, plan.key);
-    // 두 레벨을 낮추면 닿지 않는다. 적은 레벨이 부풀려지지 않았다는 뜻이다. 브론즈는 시작 레벨이다.
-    if (plan.goal.level > 260) assert.ok(!planOutcome(newBuild(), { ...plan, goal: { ...plan.goal, level: plan.goal.level - 2 } }).reached, plan.key);
+    // 두 레벨(경험치를 적은 갈래는 그 경험치)을 낮추면 닿지 않는다. 적은 레벨이 부풀려지지 않았다는 뜻이다.
+    // 브론즈는 시작 레벨이고, 챌린저는 익스트림 힐데 입장 레벨이 285다.
+    const lower = plan.goal.expPct ? { expPct: plan.goal.expPct - 1 } : { level: plan.goal.level - 2 };
+    if (plan.goal.level > 260 && plan.tier !== "ranking") assert.ok(!planOutcome(newBuild(), { ...plan, goal: { ...plan.goal, ...lower } }).reached, plan.key);
     const view = recommendView(newBuild(), plan.key, week1);
     assert.match(view, /<h3>어느 보스까지<\/h3>/);
     assert.match(view, /<b>여기까지<\/b>/);
     assert.doesNotMatch(view.split("rec-outcome")[1].split("</p>")[0], /모자라요/);
   }
   assert.equal(selection("gold").plan.key, "to-gold-276");
-  assert.doesNotMatch(recommendView(me, "b-1215-master", week1), /어느 보스까지/);
+  // 영상 빌드를 고르면 표에는 「여기까지」 대신 주차나 목표 묶음이 나온다.
+  assert.doesNotMatch(recommendView(me, "b-1215-master", week1), /<b>여기까지<\/b>/);
+  assert.match(recommendView(newBuild(), "to-master-285", week1), /하드 검은 마법사까지 285레벨 50%/);
 });
