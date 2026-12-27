@@ -31,7 +31,7 @@ const DEFAULT_CREDIT_SHOP = Object.freeze({ earnRate: .05, minCashPrice: 10, mil
 const MESO_INPUT_UNIT = 100000000;
 const MESO_PRECISION = 1000000;
 const REFERENCE_CATEGORY = '마일리지 구매 참고';
-// 이 일수를 넘긴 근거는 판매가 후보에서 뺀다. PRICE_VERIFICATION.md 4절 참고.
+// 이 일수를 넘긴 근거는 다른 값을 확인해 주지 못한다. 판매가에서 빼지는 않는다. PRICE_VERIFICATION.md 3·4절 참고.
 const EVIDENCE_STALE_DAYS = 14;
 // 3개월 체결이 이보다 적거나 매물이 3건 미만이면 '거래 적음'을 붙인다. 순위에서 빼지는 않는다.
 const LOW_SALE_COUNT = 200;
@@ -379,10 +379,18 @@ function mergeSheetMarketRows(rows) {
     [row.itemName, row.name, row.query, ...(row.aliases || [])].filter(Boolean)
       .forEach(name => auctionByName.set(normalizeKey(name), row));
   });
+  // 시트에 적은 줄은 조사 목록이 다시 보지 않는다. 적은 지 14일이 지나면 매물이나 시세를 조사해 둔 상품에는 쓰지 않는다.
+  // 그대로 두면 몇 달 전에 적은 값이 낮은 쪽이 되어 판매가를 계속 누르고(priceFor),
+  // 몇 달 전에 적은 '체결 없음'이 그 뒤에 조사한 매물가를 0 으로 만든다.
+  // priceFor 가 보는 값이 하나라도 있으면 조사해 둔 상품이다.
+  const surveyed = base => Boolean(base)
+    && ['listingLowestMeso', 'marketPriceMeso', 'marketHistoryMaxMeso', 'marketHistoryObservedMaxMeso', 'marketHistoryMeso']
+      .some(field => roundMeso(base[field]) > 0);
   return rows.map(row => {
     const base = auctionByName.get(normalizeKey(row.itemName));
+    if (surveyed(base) && isEvidenceStale(row.marketHistoryCollectedAt)) return null;
     return base ? { ...base, ...row, itemId: base.itemId ?? row.itemId } : row;
-  });
+  }).filter(Boolean);
 }
 
 async function refreshSheetMarketRows() {
@@ -396,7 +404,7 @@ async function refreshSheetMarketRows() {
     setSyncState(
       'ready',
       '가격 불러오기 완료',
-      `${state.metadata.world || '스카니아'} 기준 · 시세 보정 ${result.rows.length}개 반영`
+      `${state.metadata.world || '스카니아'} 기준 · 시세 보정 ${state.sheetAuctionRows.length}개 반영`
     );
     render();
   } finally {
@@ -472,7 +480,7 @@ function saleWindows(item) {
 const ISO_MOMENT = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,3})?)?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)?)?$/;
 
 // null = 값 없음(열린 끝), NaN = 값은 있는데 못 읽음, 숫자 = 밀리초.
-// 날짜만 있으면 UTC 자정, 오프셋 없는 시각은 로컬 시각 — JavaScript 규칙 그대로다.
+// 날짜만 있으면 UTC 자정(JavaScript 규칙), 오프셋 없는 시각은 보는 사람의 시간대와 상관없이 KST 다.
 function windowBound(value) {
   if (value === undefined || value === null || value === '') return null;
   if (typeof value !== 'string' || !ISO_MOMENT.test(value)) return NaN;
@@ -485,7 +493,8 @@ function windowBound(value) {
   if (y < 1970 || probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) {
     return NaN;
   }
-  const t = new Date(value).getTime();
+  const zoned = value.length === 10 || /(Z|[+-]\d{2}:\d{2})$/.test(value);
+  const t = new Date(zoned ? value : `${value}+09:00`).getTime();
   return Number.isFinite(t) ? t : NaN;
 }
 
@@ -1187,24 +1196,23 @@ function priceFor(target, index) {
   const marketPriceBasis = row?.marketPriceBasis || '';
   const marketHistoryStatus = row?.marketHistoryStatus || '';
   const pendingMarketHistory = isMarketHistoryPending(marketHistoryStatus) && marketHistoryMeso <= 0;
-  // 시세 탭 최고 체결가는 3개월 내 단발 고가가 섞여 실제 판매가를 과대평가하고,
-  // 갱신이 밀리면 반대로 과소평가한다. 낡은 근거를 먼저 후보에서 뺀 뒤 낮은 쪽을 쓴다.
+  // 매물 최저가와 시세 가운데 낮은 쪽을 쓴다. 조사하거나 팔린 지 오래됐다고 빼지 않는다
+  // (PRICE_VERIFICATION.md 4절). 낮은 쪽이 빠지면 남은 비싼 쪽이 판매가가 되어, 조사하지 않아도
+  // 날짜가 바뀌는 것만으로 순위가 뛴다. 오래된 값은 빼는 대신 다시 조사한다(6절).
   const listingStale = isEvidenceStale(row?.updatedAt || row?.collectedAt);
   const marketStale = isEvidenceStale(row?.marketPriceAt || row?.marketHistoryCollectedAt);
-  const candidates = [];
-  if (listingMeso > 0 && !listingStale) candidates.push(listingMeso);
-  if (marketHistoryMeso > 0 && !marketStale) candidates.push(marketHistoryMeso);
-  const candidateMeso = candidates.length
-    ? Math.min(...candidates)
-    : marketHistoryMeso || listingMeso;
+  const candidates = [listingMeso, marketHistoryMeso].filter(value => value > 0);
+  const candidateMeso = candidates.length ? Math.min(...candidates) : 0;
   const meso = pendingMarketHistory ? 0 : candidateMeso;
   const usesMarketHistory = marketHistoryMeso > 0 && candidateMeso === marketHistoryMeso;
-  const evidenceStale = !candidates.length && candidateMeso > 0;
-  // 쓸 수 있는 시세가 없는데 매물이 1~2건뿐이면 그 호가 하나가 곧 값이 된다.
-  // PRICE_VERIFICATION.md 5절. 마네킹 매물 2건 99.99억이 이 경우다.
-  // 교차검증으로 인정할 수 있는 시세만 방패로 친다.
-  // legacyMax(3개월 최고가)는 인정하지 않는다(9절).
-  // 매물까지 낡아 후보가 0개가 되면 근거는 더 약해질 뿐이므로 같이 뺀다.
+  // 있는 근거가 모두 낡았다. 판매가에는 쓰지만 크레딧 1점의 값은 이런 행으로 정하지 않는다(11절).
+  const evidenceStale = candidateMeso > 0
+    && (listingMeso <= 0 || listingStale) && (marketHistoryMeso <= 0 || marketStale);
+  // 1~2건뿐인 매물 호가가 곧 판매가인데, 그 값을 확인해 줄 14일 안의 시세가 없는 행이다.
+  // PRICE_VERIFICATION.md 5절. 마네킹 매물 2건 99.99억이 이 경우였다.
+  // 교차검증으로 인정할 수 있는 시세만 방패로 친다. legacyMax(3개월 최고가)는 인정하지 않는다(9절).
+  // 낡은 시세도 호가보다 낮으면 그것이 판매가이므로 여기 걸리지 않는다.
+  // 매물까지 낡으면 근거는 더 약해질 뿐이므로 같이 뺀다.
   // (예전 규칙은 후보가 정확히 1개일 때만 걸려서, 매물이 14일을 넘기면 그대로
   //  순위에 올라왔다. 마네킹 187원 1위 사고의 재발 경로다.)
   const listingCount = Number(row?.resultCount || 0);
@@ -2010,11 +2018,12 @@ function chartDate(point) {
 }
 
 // 예전 회차에 잘못 잡힌 호가(마네킹 100억 같은 값)가 축을 망가뜨리지 않게 그래프에서만 뺀다. 파일 값은 그대로다.
+// 마지막 점은 '지금' 판매가라 빼지 않는다.
 function chartPoints(name) {
   const points = (state.priceHistory.get(normalizeKey(name)) || []).filter(point => point.sale);
   const sorted = points.map(point => point.sale).sort((a, b) => a - b);
   const median = sorted[Math.floor(sorted.length / 2)];
-  return points.filter(point => point.sale <= median * 3 && point.sale >= median / 3);
+  return points.filter((point, index) => index === points.length - 1 || (point.sale <= median * 3 && point.sale >= median / 3));
 }
 
 function renderPriceChart(item) {
@@ -2667,7 +2676,7 @@ function upsertLocalPrice(name, meso, status = 'live') {
     status,
     source: 'manual',
     filter: '수동',
-    // priceFor 는 updatedAt 을 먼저 본다. 방금 넣은 값이 원장의 옛 날짜 때문에 낡은 값으로 빠지지 않게 같이 바꾼다.
+    // priceFor 는 updatedAt 을 먼저 본다. 방금 넣은 값에 원장의 옛 날짜가 남지 않게 같이 바꾼다.
     collectedAt: nowIso(),
     updatedAt: nowIso()
   };

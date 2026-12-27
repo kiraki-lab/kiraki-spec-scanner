@@ -75,7 +75,7 @@
     },
     {
       "itemName": "__사례 둘 다 낡고 시세가 더 쌈",
-      "why": "후보가 0개면 시세를 먼저 쓴다 (v2 THIN_LISTING_EXCLUSION_DIVERGENCE)",
+      "why": "둘 다 낡아도 낮은 쪽이 판매가다. 호가가 값을 정하지 않으므로 저매물이 아니다 (v2 THIN_LISTING_EXCLUSION_DIVERGENCE)",
       "row": {
         "status": "ok",
         "listingLowestMeso": 900000000,
@@ -84,6 +84,185 @@
         "marketPriceMeso": 100000000,
         "marketPriceAt": "2026-09-01T00:00:00+09:00",
         "marketPriceBasis": "recentSale"
+      },
+      "expect": {
+        "meso": 100000000,
+        "thin": false
+      }
+    },
+    {
+      "itemName": "__사례 새 매물보다 낡은 시세가 쌈",
+      "why": "팔린 지 14일이 지나도 낮은 쪽이 판매가다. 빼면 조사하지 않아도 날짜만으로 순위가 뛴다 (2026-12-27 대표 결정)",
+      "row": {
+        "status": "ok",
+        "listingLowestMeso": 500000000,
+        "resultCount": 10,
+        "marketPriceMeso": 200000000,
+        "marketPriceBasis": "recentSale"
+      },
+      "daysAgo": {
+        "updatedAt": 1,
+        "marketPriceAt": 20
+      },
+      "expect": {
+        "meso": 200000000,
+        "thin": false
+      }
+    },
+    {
+      "itemName": "__사례 새 시세보다 낡은 매물이 쌈",
+      "why": "매물을 조사한 지 14일이 지나도 낮은 쪽이 판매가다",
+      "row": {
+        "status": "ok",
+        "listingLowestMeso": 200000000,
+        "resultCount": 10,
+        "marketPriceMeso": 500000000,
+        "marketPriceBasis": "recentSale"
+      },
+      "daysAgo": {
+        "updatedAt": 20,
+        "marketPriceAt": 1
+      },
+      "expect": {
+        "meso": 200000000,
+        "thin": false
+      }
+    },
+    {
+      "itemName": "__사례 둘 다 낡고 매물이 더 쌈",
+      "why": "둘 다 낡아도 낮은 쪽이다. 2026-12-27 전에는 시세를 먼저 썼다",
+      "row": {
+        "status": "ok",
+        "listingLowestMeso": 200000000,
+        "resultCount": 10,
+        "marketPriceMeso": 500000000,
+        "marketPriceBasis": "recentSale"
+      },
+      "daysAgo": {
+        "updatedAt": 20,
+        "marketPriceAt": 20
+      },
+      "expect": {
+        "meso": 200000000,
+        "thin": false
+      }
+    },
+    {
+      "itemName": "__사례 비싼 호가 한 건을 낡은 시세가 막음",
+      "why": "마네킹(2026-08-27). 시세 11억이 15일째에 빠지자 매물 1건 99.99억이 판매가가 돼 1위로 올랐다. 낡은 시세가 더 낮으면 그것이 판매가이고, 호가가 값을 정하지 않으므로 저매물도 아니다",
+      "row": {
+        "status": "ok",
+        "listingLowestMeso": 9999000000,
+        "resultCount": 1,
+        "marketPriceMeso": 1100000000,
+        "marketPriceBasis": "recentSale"
+      },
+      "daysAgo": {
+        "updatedAt": 1,
+        "marketPriceAt": 15
+      },
+      "expect": {
+        "meso": 1100000000,
+        "thin": false
+      }
+    },
+    {
+      "itemName": "__사례 낡은 시세보다 싼 저매물 호가",
+      "why": "호가가 판매가인데 확인해 줄 14일 안의 시세가 없다. 값은 낮은 쪽 그대로 두고 저매물로 본다",
+      "row": {
+        "status": "ok",
+        "listingLowestMeso": 100000000,
+        "resultCount": 1,
+        "marketPriceMeso": 200000000,
+        "marketPriceBasis": "recentSale"
+      },
+      "daysAgo": {
+        "updatedAt": 1,
+        "marketPriceAt": 20
+      },
+      "expect": {
+        "meso": 100000000,
+        "thin": true
+      }
+    },
+    {
+      "itemName": "__사례 낡은 저매물 호가를 새 시세가 확인함",
+      "why": "14일 안의 시세가 있으면 매물이 1건이어도 저매물이 아니다. 판매가는 낮은 쪽이다",
+      "row": {
+        "status": "ok",
+        "listingLowestMeso": 100000000,
+        "resultCount": 1,
+        "marketPriceMeso": 200000000,
+        "marketPriceBasis": "recentSale"
+      },
+      "daysAgo": {
+        "updatedAt": 20,
+        "marketPriceAt": 1
+      },
+      "expect": {
+        "meso": 100000000,
+        "thin": false
+      }
+    },
+    {
+      "itemName": "__사례 낡은 legacyMax 가 더 쌈",
+      "why": "3개월 최고가도 낡았다고 빼지 않는다. 판매가의 상한 역할을 한다(9절)",
+      "row": {
+        "status": "ok",
+        "listingLowestMeso": 500000000,
+        "resultCount": 10,
+        "marketPriceMeso": 200000000,
+        "marketPriceBasis": "legacyMax"
+      },
+      "daysAgo": {
+        "updatedAt": 1,
+        "marketPriceAt": 20
+      },
+      "expect": {
+        "meso": 200000000,
+        "thin": false
+      }
+    },
+    {
+      "itemName": "__사례 팔린 지 14일 1시간 · 매물 1.6배",
+      "why": "14일 1시간을 14일로 반올림하면 낡은 시세가 급변을 막아 버린다(코덱스 lower-price-1227 v2)",
+      "row": {
+        "status": "ok",
+        "listingLowestMeso": 160000000,
+        "previousListingLowestMeso": 100000000,
+        "resultCount": 5,
+        "marketPriceMeso": 150000000,
+        "marketPriceBasis": "recentSale"
+      },
+      "daysAgo": {
+        "updatedAt": 0,
+        "marketPriceAt": 14.0417
+      },
+      "expect": {
+        "meso": 150000000,
+        "thin": false,
+        "spike": true
+      }
+    },
+    {
+      "itemName": "__사례 팔린 지 13일 23시간 · 매물 1.6배",
+      "why": "14일 이내 시세가 확인해 주면 1.6배는 급변으로 잡지 않는다",
+      "row": {
+        "status": "ok",
+        "listingLowestMeso": 160000000,
+        "previousListingLowestMeso": 100000000,
+        "resultCount": 5,
+        "marketPriceMeso": 150000000,
+        "marketPriceBasis": "recentSale"
+      },
+      "daysAgo": {
+        "updatedAt": 0,
+        "marketPriceAt": 13.9583
+      },
+      "expect": {
+        "meso": 150000000,
+        "thin": false,
+        "spike": false
       }
     },
     {
@@ -622,7 +801,7 @@
         "collection": ""
       },
       "expect": "ended",
-      "why": "오프셋이 없으면 로컬 시각(KST). 빈 컬렉션 id 는 없는 것으로 본다"
+      "why": "오프셋이 없으면 보는 사람의 시간대와 상관없이 KST. 빈 컬렉션 id 는 없는 것으로 본다"
     },
     {
       "name": "소수 초",
@@ -928,6 +1107,14 @@
       "prices": [{"itemName": "옷", "status": "ok", "marketHistoryCollectedAt": "2026-12-16T15:10Z"}],
       "expect": "on",
       "expectAwaiting": false
+    },
+    {
+      "name": "시작 뒤에 조사했지만 마지막으로 팔린 것은 시작 전",
+      "now": "2026-12-17T12:00:00+09:00",
+      "item": {"name": "옷", "availability": {"startAt": "2026-12-17T10:00:00+09:00", "endAt": "2027-03-17T23:59:00+09:00"}},
+      "prices": [{"itemName": "옷", "status": "ok", "updatedAt": "2026-12-10", "marketPriceAt": "2026-12-16", "marketHistoryCollectedAt": "2026-12-17T10:30:00+09:00"}],
+      "expect": "on",
+      "expectAwaiting": true
     },
     {
       "name": "날짜가 없거나 읽히지 않음",

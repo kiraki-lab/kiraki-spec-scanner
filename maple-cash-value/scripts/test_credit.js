@@ -88,7 +88,8 @@ const near = (label, got, want) => {
   near('시세가 낡음(코덱스 1005 v1)', rateOf({ A: row({ marketPriceAt: old }) }).rate, 0);
   near('체결 0건 상태(코덱스 1005 v1)', rateOf({ A: row({ marketHistoryStatus: 'no_sales' }) }).rate, 0);
   near('체결 대기 상태', rateOf({ A: row({ marketHistoryStatus: 'listing_unconfirmed' }) }).rate, 0);
-  near('매물이 낡음 — 시세만으로 선다', rateOf({ A: row({ updatedAt: old }) }).rate, 40000);
+  near('매물이 낡아도 낮은 쪽인 시세가 값', rateOf({ A: row({ updatedAt: old }) }).rate, 40000);
+  near('낡은 매물이 더 싸면 그 값으로 센다', rateOf({ A: row({ updatedAt: old, listingLowestMeso: 3e8 }) }).rate, 30000);
   near('둘 다 낡음', rateOf({ A: row({ updatedAt: old, marketPriceAt: old }) }).rate, 0);
   near('3개월 최고가뿐', rateOf({ A: row({ marketPriceMeso: 0, marketPriceBasis: '', marketHistoryMaxMeso: 4e8, marketHistoryCollectedAt: fresh }) }).rate, 0);
   near('기준이 legacyMax', rateOf({ A: row({ marketPriceBasis: 'legacyMax' }) }).rate, 0);
@@ -160,9 +161,61 @@ const near = (label, got, want) => {
   m.state.localAuctionRows = [];
   m.state.auctionRows = [{ itemName: 'B', status: 'ok', listingLowestMeso: 5e8, resultCount: 10, updatedAt: '2026-09-01T12:00:00+09:00',
     collectedAt: '2026-09-01T12:00:00+09:00', marketPriceMeso: 4e8, marketPriceAt: fresh, marketPriceBasis: 'recentSale', marketHistoryStatus: 'verified' }];
-  near('낡은 매물은 빠지고 시세', m.price('B').meso, 4e8);
+  near('매물이 낡아도 낮은 쪽인 시세', m.price('B').meso, 4e8);
   m.upsertLocalPrice('B', 2e8, 'live');
   near('손으로 넣은 매물가가 채택된다', m.price('B').meso, 2e8);
+}
+// 6) 조사를 더 하지 않으면 며칠이 지나도 판매가는 그대로다(PRICE_VERIFICATION.md 4절).
+//    구글 시트에 손으로 적은 시세만 예외다. 조사 목록이 다시 보지 않으므로 14일이 지나면 매물이나 시세를 조사해 둔 상품에는 쓰지 않는다.
+{
+  const c = src.match(/^const (ISO_MOMENT|EVIDENCE_STALE_DAYS|THIN_LISTING_COUNT|MESO_PRECISION|MESO_INPUT_UNIT) = .*$/gm).join('\n');
+  const fns = ['toNumber', 'roundMeso', 'normalizeKey', 'windowBound', 'isEvidenceStale', 'isMarketHistoryPending', 'marketHistoryStatusLabel',
+    'priceRowFor', 'priceFor', 'rowKey', 'mergedAuctionRows', 'buildPriceIndex', 'mergeSheetMarketRows'].map(grab).join('\n');
+  const day0 = new Date('2026-12-27T12:00:00+09:00').getTime();
+  const at = days => new Date(day0 + days * 86400000).toISOString();
+  const priceAt = (days, ledger, sheet = []) => new Function('nowMs', 'ledger', 'sheet', c + `
+    Date.now = () => nowMs;
+    const state = { localDataUpdatedAt: null, metadata: {}, auctionRows: ledger, localAuctionRows: [], sheetAuctionRows: [], auctionSkips: [] };
+    ` + fns + `
+    state.sheetAuctionRows = mergeSheetMarketRows(sheet);
+    return priceFor({ name: 'A' }, buildPriceIndex());`)(day0 + days * 86400000, ledger, sheet);
+  const A = (listing, count, market, listingAt, marketAt) => [{ itemName: 'A', status: 'ok', listingLowestMeso: listing, resultCount: count, updatedAt: at(listingAt),
+    marketPriceMeso: market, marketPriceAt: at(marketAt), marketPriceBasis: 'recentSale', marketHistoryStatus: 'verified' }];
+  for (const days of [0, 1, 13, 15, 40, 200]) {
+    near(`${days}일 뒤에도 낮은 쪽인 시세`, priceAt(days, A(6.97e8, 7, 5e8, 0, -13)).meso, 5e8);
+    near(`${days}일 뒤에도 낮은 쪽인 매물`, priceAt(days, A(5e8, 7, 7e8, -13, 0)).meso, 5e8);
+    near(`${days}일 뒤에도 비싼 호가 한 건은 판매가가 아니다`, priceAt(days, A(99.99e8, 1, 11e8, 0, -13)).meso, 11e8);
+  }
+  const sheet = (meso, writtenAt, marketHistoryStatus = 'verified') => [{ itemName: 'A', query: 'A', marketHistoryMaxMeso: meso, marketHistoryBasis: '구글 시트 시세 보정', marketHistoryStatus, marketHistoryCollectedAt: at(writtenAt), source: 'sheet' }];
+  const listed = [{ itemName: 'A', status: 'ok', listingLowestMeso: 3.4e8, resultCount: 5, updatedAt: at(0) }];
+  near('시트에 새로 적은 시세는 낮으면 쓴다', priceAt(0, listed, sheet(2.8e8, -2)).meso, 2.8e8);
+  for (const days of [0, 20, 200]) near(`몇 달 전에 시트에 적은 시세는 쓰지 않는다(${days}일 뒤)`, priceAt(days, listed, sheet(2.8e8, -167)).meso, 3.4e8);
+  for (const [label, status] of [['체결 없음', 'no_sales'], ['현재가 미확인', 'listing_unconfirmed']]) {
+    near(`시트에 새로 적은 '${label}'은 매물가를 막는다`, priceAt(0, listed, sheet(0, -2, status)).meso, 0);
+    near(`몇 달 전에 적은 '${label}'은 조사한 매물가를 지우지 않는다`, priceAt(0, listed, sheet(0, -167, status)).meso, 3.4e8);
+  }
+  near('매물 없이 시세만 조사한 상품에도 옛 시트 값을 쓰지 않는다', priceAt(0, A(0, 0, 5e8, 0, 0), sheet(2.8e8, -167)).marketHistoryBasis === '구글 시트 시세 보정' ? 1 : 0, 0);
+  // 시세가 옛 칸(3개월 최고가)에만 있어도 조사한 값이다(코덱스 lower-price-1227 v2).
+  for (const field of ['marketHistoryMaxMeso', 'marketHistoryObservedMaxMeso', 'marketHistoryMeso']) {
+    const legacy = [{ itemName: 'A', status: 'no_listing', listingLowestMeso: 0, resultCount: 0, updatedAt: at(0), [field]: 5e8, marketHistoryCollectedAt: at(0) }];
+    near(`${field} 만 있는 상품에도 옛 시트 값을 쓰지 않는다`, priceAt(0, legacy, sheet(2.8e8, -167)).meso, 5e8);
+    near(`${field} 만 있는 상품의 값을 옛 '체결 없음'이 지우지 않는다`, priceAt(0, legacy, sheet(0, -167, 'no_sales')).meso, 5e8);
+  }
+  near('조사한 값이 하나도 없으면 시트의 옛 시세라도 쓴다', priceAt(0, [{ ...listed[0], status: 'no_listing', listingLowestMeso: 0, resultCount: 0 }], sheet(2.8e8, -167)).meso, 2.8e8);
+  near('원장에 없는 상품은 시트 값', priceAt(0, [], sheet(2.8e8, -167)).meso, 2.8e8);
+  near('조사한 시세가 있으면 시트보다 먼저', priceAt(0, A(6e8, 7, 5e8, 0, 0), sheet(2.8e8, -2)).meso, 5e8);
+}
+// 7) 시차 표기가 없는 시각은 보는 사람의 시간대와 상관없이 KST 다(PRICE_VERIFICATION.md 10절).
+{
+  const bound = new Function(`${src.match(/^const ISO_MOMENT = .*$/m)[0]}\n${grab('windowBound')}\nreturn windowBound;`)();
+  const zone = process.env.TZ;
+  for (const tz of ['Asia/Seoul', 'UTC', 'America/New_York']) {
+    process.env.TZ = tz;
+    near(`시차 표기 없는 시각(${tz})`, bound('2026-12-27T10:00'), Date.parse('2026-12-27T01:00:00Z'));
+    near(`시차 표기 있는 시각(${tz})`, bound('2026-12-27T10:00:00-05:00'), Date.parse('2026-12-27T15:00:00Z'));
+    near(`날짜만 있는 값(${tz})`, bound('2026-12-27'), Date.parse('2026-12-27T00:00:00Z'));
+  }
+  if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
 }
 console.log(failed ? `크레딧 계산 검사 실패 ${failed}건` : '크레딧 계산 검사 통과');
 process.exitCode = failed ? 1 : 0;
