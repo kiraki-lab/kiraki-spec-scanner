@@ -7,7 +7,7 @@ import {
 } from "./lib/state.mjs";
 import { applyPlan, number, seasonInfo, summary } from "./lib/view-model.mjs";
 import { applyQuestion, capOptions, coinView, emblemView, rewards } from "./lib/render.mjs";
-import { clearsAt, pathOf, setBossClear, toggleSkip } from "./lib/path.mjs";
+import { clearsAt, nextLevel, pathOf, setBossClear, toggleSkip, usualLevels } from "./lib/path.mjs";
 import { boardView, columnsView, headline, tierBand } from "./lib/path-view.mjs";
 import { currentWeek, importFirstBosses } from "./lib/emblem.mjs";
 import {
@@ -16,7 +16,7 @@ import {
 } from "./lib/coin-shop.mjs";
 import { earnSummary, seasonText, shopSummary, shopView, syncCoinChoices } from "./lib/shop-view.mjs";
 import { bossLabel } from "./lib/build-extra.mjs";
-import { clearUpTo } from "./lib/boss-order.mjs";
+import { checkUpTo, clearUpTo } from "./lib/boss-order.mjs";
 import { drawCard } from "./lib/build-image.mjs";
 import { matchGoal, selection } from "./lib/recommend.mjs";
 import { recommendView } from "./lib/recommend-view.mjs";
@@ -28,9 +28,12 @@ let tab = "path";
 let recKey = null;
 let undo = null;
 let undoText = "";
-// 보스 판에서 난이도를 펼친 보스와, 누른 보스까지 한 번에 체크하는 상태.
+// 보스 판에서 점수를 펼친 보스.
 let openBoss = null;
-let upTo = false;
+// 목록에 없는 레벨을 직접 적는 칸: "level"은 지금 레벨, "position"은 견줄 레벨.
+let typing = null;
+// 다른 탭의 저장값으로 다시 그리는 중인가. 그때 사라지는 입력칸은 다 적은 것으로 치지 않는다.
+let restoring = false;
 // 저장할 것이 있는가, 그중 이 탭에서 고친 캐릭터는 누구인가.
 let dirty = false;
 const edited = new Set();
@@ -93,20 +96,36 @@ const stored = () => ({ ...store, profiles: store.profiles.map(profile =>
 // 다른 탭이 저장한 진행도가 있으면 먼저 읽어 온다. 옛 값으로 덮어쓰지 않게 저장하기 전에도 부른다.
 function pull() {
   if (protectOriginal) return;
+  const before = active(store);
   let text;
   try { text = localStorage.getItem(storageKey); } catch { return; }
   if (text === null || text === seen) return;
   try { store = adoptStore(store, openStore(validateStore(JSON.parse(text))), edited); }
   catch { return protect(); }
   seen = text;
+  if (shared) return;
   // 되돌리기는 이 탭의 옛 기록이라 다른 탭에서 고친 것을 지울 수 있다.
   undo = null;
-  if (shared) return;
-  // 레벨을 적는 중이면 적던 값을 지우지 않는다.
-  const typing = [byId("level"), byId("exp")].find(input => input === document.activeElement);
-  const value = typing?.value;
+  // 레벨을 적는 중이면 적던 값을 지우지 않는다. 다른 캐릭터로 바뀌었으면 적던 값을 버린다.
+  const now = active(store);
+  const input = ["level", "exp", "position-level"].map(byId).find(input => input && input === document.activeElement);
+  if (!input || now.id !== before.id || now.name !== before.name) {
+    typing = null;
+    return render();
+  }
+  const { id, value } = input;
+  // 칸을 눌러만 두고 고치지 않았으면 다른 탭에서 저장한 값을 그대로 보여 준다.
+  const edits = id === "position-level" || value !== String(before.build.character[id]);
+  restoring = true;
   render();
-  if (typing) typing.value = value;
+  restoring = false;
+  const kept = byId(id);
+  if (!kept) {
+    typing = null;
+    return;
+  }
+  if (edits) kept.value = value;
+  kept.focus({ preventScroll: true });
 }
 
 function flush() {
@@ -228,7 +247,7 @@ function placeMenu() {
 }
 
 function renderBoard(data, info, path) {
-  byId("board").innerHTML = boardView(data, info, path, { open: openBoss, upTo, undoText: undo ? undoText : "" });
+  byId("board").innerHTML = boardView(data, info, path, { open: openBoss, undoText: undo ? undoText : "" });
   placeMenu();
 }
 
@@ -241,7 +260,7 @@ function closeMenu() {
 function renderPath(data, info) {
   const path = pathOf(data, pairPick);
   byId("tier-band").innerHTML = tierBand(info, path);
-  byId("columns").innerHTML = columnsView(path, info.score.status === "reached");
+  byId("columns").innerHTML = columnsView(path, info.score.status === "reached", typing === "position");
   renderBoard(data, info, path);
   byId("cap").innerHTML = capOptions(data.difficultyCap);
   byId("lower").checked = data.lowerDifficulty === "include";
@@ -260,6 +279,25 @@ const tabTitles = {
   coins: ({ coins }) => ({ title: coinPage === "shop" ? "코인" : `코인 <span class="hot">${number(coins.total)}개</span>`, line: "살 물건을 담으면 코인이 남는지 바로 보여요." }),
   recommend: () => ({ title: "추천 빌드", line: "다른 빌드와 내 진행을 주차마다 견줘 봐요." }),
 };
+
+// 흔히 멈추는 레벨만 목록에 두고, 직접 적은 다른 레벨은 그 레벨일 때만 끼워 보여 준다.
+function renderLevel(level) {
+  byId("level").value = level;
+  byId("level").hidden = typing !== "level";
+  byId("level-pick").hidden = typing === "level";
+  const levels = [...new Set([...usualLevels, level])].sort((a, b) => a - b);
+  byId("level-pick").replaceChildren(...levels.map(value => new Option(value, value, false, value === level)),
+    new Option("직접 입력", "type"));
+}
+
+// 직접 적는 칸을 열고 바로 적을 수 있게 한다.
+function openTyping(kind) {
+  typing = kind;
+  render();
+  const input = byId(kind === "level" ? "level" : "position-level");
+  input.focus({ preventScroll: true });
+  input.select();
+}
 
 function render() {
   const data = build();
@@ -290,7 +328,7 @@ function render() {
     button.textContent = text;
     return button;
   })]));
-  byId("level").value = data.character.level;
+  renderLevel(data.character.level);
   byId("exp").value = data.character.exp;
   // 경험치는 점수에 들어가는 레벨부터 묻되, 이미 적어 둔 값은 숨기지 않는다.
   byId("exp-box").hidden = data.character.level < expStart && !Number(data.character.exp);
@@ -352,14 +390,14 @@ function setCharacter(level, exp) {
   const data = build();
   if (!Number.isInteger(level) || level < minLevel || level > maxLevel || expUnits(exp) === null) {
     notify(`레벨은 ${minLevel}~${maxLevel}, 경험치는 0% 이상 100% 미만으로 넣어 주세요.`);
-    byId("level").value = data.character.level;
+    renderLevel(data.character.level);
     byId("exp").value = data.character.exp;
     return;
   }
   const { bossClears, bossSkips } = clearsAt(data, level);
   const locked = data.bossClears.filter(id => !bossClears.includes(id));
   if (locked.length && !confirm(`입장 레벨이 모자란 보스 체크를 풀까요?\n${lockedNames(locked)}`)) {
-    byId("level").value = data.character.level;
+    renderLevel(data.character.level);
     return;
   }
   setBuild({ ...data, character: { level, exp }, bossClears, bossSkips, position: null });
@@ -373,13 +411,35 @@ function pickPosition(index) {
   change({ ...data, position: index });
 }
 
+// 적은 레벨이 견줄 수 있는 레벨이면 고른다.
+function pickLevel(text) {
+  const rows = pathOf(build()).rows;
+  const now = rows.findIndex(row => row.now);
+  const row = rows.slice(now).find(item => item.level === Number(text));
+  if (row) setBuild({ ...build(), position: row.index });
+  // 옆 단추를 누르던 중이면 그 클릭이 끝난 뒤에 목록으로 되돌린다.
+  renderAfterEdit();
+  if (!row && text.trim()) notify(`견줄 레벨은 ${rows[now].level}~${maxLevel}로 적어 주세요.`);
+}
+
+// 한 번에 체크한 결과와 레벨이 모자라 빠진 보스를 같이 알려 준다.
+function checkBosses(id) {
+  const data = build();
+  const { build: next, locked, kept } = checkUpTo(data, id);
+  openBoss = null;
+  change(next, data, [`${bossLabel(id)}까지 체크했어요.`,
+    locked.length ? `레벨이 모자라 뺀 보스: ${lockedNames(locked)}` : "",
+    kept.length ? `더 어려운 ${kept.length > 2 ? `보스 ${kept.length}종` : kept.map(bossLabel).join(", ")} 체크는 그대로 뒀어요.
+      <button data-action="trim" data-value="${id}">그 위는 지우기</button>` : ""].filter(Boolean).join("<br>"));
+}
+
 function resetView(save = false) {
   tab = "path";
   recKey = null;
   undo = null;
   pairPick = null;
   openBoss = null;
-  upTo = false;
+  typing = null;
   byId("profile-menu").open = false;
   // 캐릭터 목록을 바꾼 것은 다른 탭과 섞이지 않게 바로 저장한다.
   if (save) {
@@ -496,9 +556,14 @@ document.addEventListener("change", event => {
     case "emblem-week": return changeEmblem("week", el.value ? Number(el.value) : null);
     case "emblem-hunt": return changeEmblem("hunt", Number(el.value));
     case "emblem-top-up": return changeEmblem("topUp", el.checked);
+    case "level-pick":
+      if (el.value === "type") return openTyping("level");
+      return setCharacter(Number(el.value), byId("exp").value.trim());
     case "level": case "exp":
       return setCharacter(Number(byId("level").value), byId("exp").value.trim());
-    case "position": return pickPosition(Number(el.value));
+    case "position":
+      return el.value === "type" ? openTyping("position") : pickPosition(Number(el.value));
+    case "up-to": return checkBosses(el.value);
     case "lower": return change({ ...data, lowerDifficulty: el.checked ? "include" : "highestOnly" });
     case "cap": return change({ ...data, difficultyCap: el.value || null });
     case "weeklyDone": case "passUsed":
@@ -507,13 +572,32 @@ document.addEventListener("change", event => {
   }
 });
 
+// 직접 적는 칸을 벗어나면 목록으로 돌아간다. 옆 단추를 누르던 중이면 그 클릭이 끝난 뒤에 그린다.
+document.addEventListener("focusout", event => {
+  const { id, value } = event.target;
+  if (restoring || !["level", "exp", "position-level"].includes(id) || !document.hasFocus()) return;
+  const wasTyping = typing;
+  typing = null;
+  if (id === "position-level") {
+    if (wasTyping) pickLevel(value);
+    return;
+  }
+  // 다른 탭의 저장값을 읽고 되살린 값에는 change 가 오지 않는다.
+  const { level, exp } = build().character;
+  if (Number(byId("level").value) !== level || byId("exp").value.trim() !== exp) {
+    setCharacter(Number(byId("level").value), byId("exp").value.trim());
+  }
+  if (wasTyping) renderAfterEdit();
+});
+
 document.addEventListener("click", async event => {
   const button = event.target.closest("[data-action]");
   if (!event.target.closest("#profile-menu")) byId("profile-menu").open = false;
-  if (openBoss !== null && !event.target.closest(".pop, .tile, [data-action]")) closeMenu();
+  if (openBoss !== null && !event.target.closest(".pop, .tile, .bulk, [data-action]")) closeMenu();
   if (!button) return;
   const { action, value } = button.dataset;
-  if (!["open", "boss", "skip", "up-to"].includes(action)) closeMenu();
+  const inMenu = !!button.closest(".pop");
+  if (!["open", "skip"].includes(action) && !(action === "boss" && inMenu)) closeMenu();
   const data = build();
   switch (action) {
     case "theme": {
@@ -526,7 +610,7 @@ document.addEventListener("click", async event => {
     case "new": case "rename": case "delete": case "keep": return profileAction(action);
     case "close": return closeHash(false);
     case "minus": case "plus":
-      return setCharacter(data.character.level + (action === "plus" ? 1 : -1), data.character.exp);
+      return setCharacter(nextLevel(data.character.level, action === "plus" ? 1 : -1), data.character.exp);
     case "profile":
       if (shared) return;
       pull();
@@ -537,7 +621,7 @@ document.addEventListener("click", async event => {
     case "tab":
       tab = value;
       openBoss = null;
-      upTo = false;
+      typing = null;
       render();
       scrollTo({ top: 0 });
       break;
@@ -552,11 +636,6 @@ document.addEventListener("click", async event => {
       openBoss = openBoss === value ? null : value;
       render();
       byId("board").querySelector(".pop")?.scrollIntoView({ block: "nearest" });
-      break;
-    case "mode":
-      upTo = !upTo;
-      openBoss = null;
-      render();
       break;
     // 목표가 바뀌면 보여 줄 레벨도 새로 고른다.
     case "goal":
@@ -603,7 +682,7 @@ document.addEventListener("click", async event => {
       if (canEnter(value, data.character.level)) change(setBossClear(data, value));
       break;
     case "clear":
-      if (confirm("잡은 보스 체크를 모두 지울까요?")) change({ ...data, bossClears: [] });
+      change({ ...data, bossClears: [] }, data, "체크를 모두 지웠어요.");
       break;
     case "apply": {
       // 방금 입력한 레벨로 계산한 목록을 보여 주기 전에 적용하지 않는다.
@@ -621,22 +700,12 @@ document.addEventListener("click", async event => {
       break;
     }
     case "undo": if (undo) change(undo); break;
-    case "up-to": {
-      // 방금 바꾼 레벨로 버튼을 다시 그리기 전에는 체크하지 않는다.
-      if (pendingRender !== null) {
-        render();
-        notify("레벨과 경험치에 맞춰 보스를 새로 보여 드렸어요.");
-        break;
-      }
-      const { build: next, added } = clearUpTo(data, value);
-      if (!added.length) notify("이미 모두 체크돼 있어요.");
-      else {
-        openBoss = null;
-        upTo = false;
-        change(next, data, `${added.length}개를 더 체크했어요.`);
-      }
+    // 되돌리면 한 번에 체크하기 전으로 돌아간다.
+    case "trim":
+      // 그사이 레벨이나 체크가 바뀌었으면 되돌릴 기록이 없으니 다시 고르게 한다.
+      if (!undo) return render();
+      change(clearUpTo({ ...data, bossClears: [] }, value).build, undo, `${bossLabel(value)}까지만 남겼어요.`);
       break;
-    }
     case "copy": {
       const link = new URL(location.href);
       link.hash = encodeBuild(data);
@@ -678,10 +747,10 @@ document.addEventListener("click", async event => {
     case "import": byId("file").click(); break;
   }
   // 키보드로 눌러 단추가 사라졌으면 이어서 누를 단추로 옮긴다.
-  if (event.detail === 0 && !button.isConnected && ["up-to", "apply", "undo"].includes(action)) {
-    byId("board").querySelector(`[data-action="${undo ? "undo" : "mode"}"]`)?.focus({ preventScroll: true });
+  if (event.detail === 0 && !button.isConnected && ["clear", "apply", "trim", "undo"].includes(action)) {
+    byId("board").querySelector(undo ? '[data-action="undo"]' : "#up-to")?.focus({ preventScroll: true });
   } else if (event.detail === 0 && !button.isConnected && value) {
-    const replacement = document.querySelector(`[data-action="${action}"][data-value="${value}"]`)
+    const replacement = document.querySelector(`${inMenu ? ".pop " : ""}[data-action="${action}"][data-value="${value}"]`)
       ?? (openBoss && byId("board").querySelector(`[data-action="open"][data-value="${openBoss}"]`));
     (replacement?.querySelector("button") ?? replacement)?.focus({ preventScroll: true });
   }
@@ -702,7 +771,7 @@ for (const id of ["level", "exp"]) byId(id).addEventListener("keydown", event =>
   if (event.key === "Enter") event.target.blur();
 });
 document.addEventListener("keydown", event => {
-  if (event.key === "Enter" && (event.target.dataset.shop || event.target.id === "coin-amount")) event.target.blur();
+  if (event.key === "Enter" && (event.target.dataset.shop || ["coin-amount", "position-level"].includes(event.target.id))) event.target.blur();
   if (event.key !== "Escape") return;
   if (byId("profile-menu").open) {
     byId("profile-menu").open = false;
