@@ -15,9 +15,10 @@ import {
   saveCoinChoice, setCount, shopFunds,
 } from "./lib/coin-shop.mjs";
 import { earnSummary, seasonText, shopSummary, shopView, syncCoinChoices } from "./lib/shop-view.mjs";
-import { bossLabel } from "./lib/build-extra.mjs";
+import { bossLabel, tiers } from "./lib/build-extra.mjs";
 import { checkUpTo, clearUpTo } from "./lib/boss-order.mjs";
 import { drawCard } from "./lib/build-image.mjs";
+import { followGoal } from "./lib/next-goal.mjs";
 import { matchGoal, selection } from "./lib/recommend.mjs";
 import { recommendView } from "./lib/recommend-view.mjs";
 
@@ -332,6 +333,8 @@ function render() {
   byId("exp").value = data.character.exp;
   // 경험치는 점수에 들어가는 레벨부터 묻되, 이미 적어 둔 값은 숨기지 않는다.
   byId("exp-box").hidden = data.character.level < expStart && !Number(data.character.exp);
+  // 플래너가 같은 레벨에서 바로 시작하게 붙인다. 경험치는 적었을 때만 보낸다.
+  byId("planner").hash = "level=" + data.character.level + (Number(data.character.exp) ? "&exp=" + data.character.exp : "");
   document.querySelector(".jump").textContent = `혼자 잡은 ${info.count}종`;
   for (const panel of document.querySelectorAll(".panel")) panel.hidden = panel.id !== tab;
   for (const button of document.querySelectorAll("nav button")) {
@@ -348,7 +351,23 @@ function render() {
   }
 }
 
-function setBuild(next, previous = null, text = "") {
+const tierName = id => tiers.find(tier => tier.id === id).name.replace(/\(.*\)/, "");
+// 받침이 있으면 「으로」, 없거나 ㄹ이면 「로」.
+const toTier = id => {
+  const name = tierName(id);
+  return name + ((name.charCodeAt(name.length - 1) - 0xAC00) % 28 % 8 ? "으로" : "로");
+};
+
+// 점수로 목표가 바뀌면 추천 탭에서 골라 둔 다른 티어의 빌드도 놓는다.
+function setBuild(changed, previous = null, text = "") {
+  const next = changed === undo ? changed : followGoal(build(), changed);
+  if (next.goal !== changed.goal) {
+    recKey = null;
+    const { score, current } = summary({ ...next, goal: changed.goal });
+    // 마지막 티어까지 다 채웠으면 더 옮길 목표가 없다.
+    const moved = current.id === next.goal ? "" : ` 목표를 ${toTier(next.goal)} 옮겼어요.`;
+    notify(score.status === "reached" ? `${tierName(current.id)} 달성!${moved}` : `목표를 ${toTier(next.goal)} 되돌렸어요.`);
+  }
   undo = previous;
   undoText = text;
   if (shared) shared = next;
@@ -699,7 +718,13 @@ document.addEventListener("click", async event => {
       }
       break;
     }
-    case "undo": if (undo) change(undo); break;
+    case "undo":
+      if (!undo) break;
+      // 목표를 옮겼다는 알림이 되돌린 뒤에 남지 않게 한다.
+      if (undo.goal !== data.goal) notify(`목표도 ${toTier(undo.goal)} 되돌렸어요.`);
+      recKey = null;
+      change(undo);
+      break;
     // 되돌리면 한 번에 체크하기 전으로 돌아간다.
     case "trim":
       // 그사이 레벨이나 체크가 바뀌었으면 되돌릴 기록이 없으니 다시 고르게 한다.
