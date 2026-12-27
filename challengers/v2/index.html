@@ -37,7 +37,7 @@
       </details>
       <div class="level-box">
         <button data-action="minus" aria-label="레벨 내리기">−</button>
-        <label><input id="level" type="text" inputmode="numeric" maxlength="3" aria-label="지금 레벨">레벨</label>
+        <label><select id="level-pick" aria-label="지금 레벨"></select><input id="level" type="text" inputmode="numeric" maxlength="3" aria-label="지금 레벨 직접 입력" hidden>레벨</label>
         <label id="exp-box"><input id="exp" type="text" inputmode="decimal" maxlength="32" aria-label="경험치 퍼센트">%</label>
         <button data-action="plus" aria-label="레벨 올리기">+</button>
       </div>
@@ -60,7 +60,6 @@
           <select id="cap"></select>
           <p class="hint">고른 보스와 미션 점수가 같거나 낮은 보스만 추천해요.</p>
           <label class="check"><input id="lower" role="switch" type="checkbox"> 높은 난이도를 잡으면 낮은 난이도 점수도 같이 받기</label>
-          <button class="link" data-action="clear">잡은 보스 전체 지우기</button>
         </details>
       </div>
       <div class="right" id="columns"></div>

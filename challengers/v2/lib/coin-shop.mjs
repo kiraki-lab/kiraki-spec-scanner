@@ -6,6 +6,7 @@ import { applyPlan } from "./view-model.mjs";
 // 챌린저스 상점. 순서는 게임 화면 그대로이고 art 는 art/shop.webp 안의 자리다.
 // price 는 한 번 살 때 드는 코인, limit 은 메이플ID마다 시즌 동안 살 수 있는 횟수(null 이면 제한 없음), step 은 단추 한 번에 바뀌는 수.
 // local 은 들고 있으면 월드 리프를 할 수 없는 물건, pick 은 먼저 또는 나중에 사라고 권하는 물건이고, cube 와 weapon 은 쓸 곳이 있을 때만 먼저 산다.
+// direct 는 같은 주문서를 게임에서 메소로 바로 바를 때 드는 값(만 메소)이다. 공지 813 의 「주문서 강화 개편」.
 const item = (id, art, name, price, limit, step = 1, more = {}) => Object.freeze({ id, art, name, price, limit, step, ...more });
 
 export const NORMAL = Object.freeze([
@@ -23,11 +24,11 @@ export const NORMAL = Object.freeze([
   item("petScroll", 11, "펫장비 주문서 선택권", 500, 100),
   item("epic", 12, "에픽 잠재능력 부여 스크롤 100%", 150, 30),
   item("additional", 13, "에디셔널 잠재능력 부여 스크롤 100%", 150, 30),
-  item("premiumPet", 14, "카르마 프리미엄 펫장비 주문서 선택권", 1000, 10),
+  item("premiumPet", 14, "카르마 프리미엄 펫장비 주문서 선택권", 1000, 10, 1, { direct: 6000 }),
   item("innocent", 15, "이노센트 주문서 100%", 50, 10),
   item("clean", 16, "순백의 주문서 100%", 100, 10),
   item("star17", 17, "카르마 스타포스 17성 강화권 (160제)", 3000, 3, 1, { local: true, pick: "first" }),
-  item("premiumAcc", 18, "카르마 프리미엄 악세서리 주문서 선택권", 1000, 10),
+  item("premiumAcc", 18, "카르마 프리미엄 악세서리 주문서 선택권", 1000, 10, 1, { direct: 6000 }),
   item("trace", 19, "주문의 흔적 1,000개", 100, null),
 ]);
 
@@ -39,6 +40,9 @@ export const ADVANCED = Object.freeze([
   item("white", 22, "카르마 화이트 에디셔널 큐브", 2, 20, 1, { pick: "first" }),
   item("sauna", 23, "VIP 사우나 이용권", 5, 30),
 ]);
+
+// 챌린저스 코인 1개를 메소로 어림한 값(만 메소). 솔 에르다 조각 40코인을 약 530만 메소로 본 값이고, 상급 코인에는 쓰지 않는다.
+export const COIN_MESO = 13;
 
 const items = new Map([...NORMAL, ...ADVANCED].map(row => [row.id, row]));
 // 제한 없는 물건도 숫자가 끝없이 커지지 않게 막는다.

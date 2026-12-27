@@ -2,6 +2,7 @@ import { BOSS_MISSIONS } from "./challengers-s5-data.mjs";
 import { BOSS_ORDER, bossRank } from "./boss-order.mjs";
 import { canEnter } from "./boss-entry.mjs";
 import { burden, PAIR, plan } from "./view-model.mjs";
+import { maxLevel, minLevel } from "./build-extra.mjs";
 
 // 버닝이 끝나는 레벨. 처음 권하는 레벨은 여기를 넘지 않는다.
 export const LAST_LEVEL = 285;
@@ -9,8 +10,18 @@ export const LAST_LEVEL = 285;
 const HARD_FROM = bossRank("lotus.hard");
 export const MAX_COLUMNS = 7;
 
-// 버닝은 두 레벨씩 오른다. 284레벨 다음은 285레벨이다.
-const burningStep = (from, level) => level >= LAST_LEVEL || (level - from) % 2 === 0;
+// 버닝은 260레벨부터 두 레벨씩 오르고, 282레벨 다음에는 285레벨을 본다.
+// 홀수 레벨과 284레벨은 흔한 길이 아니라 따로 고르거나 적을 때만 쓴다.
+export const usualLevel = level => level >= LAST_LEVEL || level % 2 === 0 && level !== LAST_LEVEL - 1;
+
+export const usualLevels = Array.from({ length: maxLevel - minLevel + 1 }, (_, i) => minLevel + i).filter(usualLevel);
+
+// − + 단추로 가는 다음 레벨.
+export function nextLevel(level, by) {
+  let next = level + by;
+  while (next > minLevel && next < LAST_LEVEL && !usualLevel(next)) next += by;
+  return next;
+}
 
 // 못 잡는다고 뺀 보스 때문에 권하지 않을 난이도의 경계. 이미 잡은 보스만큼은 그대로 권하고, 하드 스우와 하드 데미안은 같은 난이도로 본다.
 function ableRank({ bossClears, bossSkips }) {
@@ -30,12 +41,11 @@ function pathRows(build) {
 }
 
 // 어려운 보스 없이 목표에 닿는 가장 낮은 레벨. 이미 잡은 보스만큼 어려운 보스는 어렵게 치지 않는다.
-// 지금 레벨에서 버닝으로 설 수 있는 레벨만 권한다.
+// 흔히 멈추는 레벨만 권한다.
 export function suggestPosition(build, rows) {
   const now = rows.findIndex(row => row.now);
-  const { level } = rows[now];
   const open = rows.slice(now).filter(row => row.feasible &&
-    (row.now || row.level <= LAST_LEVEL && burningStep(level, row.level)));
+    (row.now || row.level <= LAST_LEVEL && usualLevel(row.level)));
   const comfort = Math.max(HARD_FROM - 1, ...build.bossClears.map(bossRank));
   const within = limit => open.find(row => row.recommendedBossIds.every(id => bossRank(id) <= limit));
   const able = ableRank(build);
@@ -43,7 +53,7 @@ export function suggestPosition(build, rows) {
 }
 
 // 레벨을 올려 남은 보스가 줄어드는 곳과, 처음 권한 레벨을 기둥으로 세운다.
-// 버닝으로 지나치는 사이 레벨은 「다른 레벨」에서만 고른다.
+// 홀수 레벨과 284레벨은 「다른 레벨」에서 따로 꺼냈을 때만 고른다.
 export function columnRows(rows, suggested) {
   const now = rows.findIndex(row => row.now);
   const list = [rows[now]];
@@ -52,7 +62,7 @@ export function columnRows(rows, suggested) {
     ? LAST_LEVEL : Infinity;
   let least = rows[now].feasible ? rows[now].bossCount : Infinity;
   for (const row of rows.slice(now + 1)) {
-    if (!row.feasible || row.level > last || row.bossCount >= least || !burningStep(rows[now].level, row.level)) continue;
+    if (!row.feasible || row.level > last || row.bossCount >= least || !usualLevel(row.level)) continue;
     list.push(row);
     least = row.bossCount;
   }

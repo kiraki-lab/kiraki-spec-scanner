@@ -4,7 +4,7 @@ import { BOSS_MISSIONS, TIERS } from "../lib/challengers-s5-data.mjs";
 import { canEnter, entryLevel } from "../lib/boss-entry.mjs";
 import { bossRank } from "../lib/boss-order.mjs";
 import { be, boardView, columnsView, headline, tierBand } from "../lib/path-view.mjs";
-import { clearsAt, MAX_COLUMNS, pathOf, setBossClear, toggleSkip } from "../lib/path.mjs";
+import { clearsAt, MAX_COLUMNS, nextLevel, pathOf, setBossClear, toggleSkip, usualLevel, usualLevels } from "../lib/path.mjs";
 import { newBuild, validateBuild } from "../lib/state.mjs";
 import { bossLabel } from "../lib/build-extra.mjs";
 import { burden, summary } from "../lib/view-model.mjs";
@@ -30,10 +30,11 @@ test("처음에는 어려운 보스 없이 목표에 닿는 가장 낮은 버닝
 const seven = eight.slice(0, 7);
 const basic = [...eight, "lucid.normal", "will.normal", "dusk.normal"];
 
+// 전에는 하드 스우·데미안까지 잡은 에메랄드에 284를 기대했다. 284레벨은 흔한 길이 아니라 직접 적을 때만 고른다.
 test("영상에서 말한 레벨과 처음 답이 같다", () => {
   for (const level of [260, 266, 270]) for (const [goal, bossClears, bossSkips, answer] of [
     ["gold", basic, [], 272], ["platinum", basic, [], 278], ["emerald", basic, [], 285],
-    ["emerald", [...basic, "darknell.normal", "lotus.hard", "damien.hard"], [], 284],
+    ["emerald", [...basic, "darknell.normal", "lotus.hard", "damien.hard"], [], 285],
     ["emerald", [...basic, "darknell.normal", "lotus.hard", "damien.hard", "verusHilla.normal"], [], 282],
     ["platinum", [...basic, "darknell.normal", "lotus.hard"], [], 276],
     // 막힌 보스는 뺀 보스로 넣는다. 더스크, 그다음 노멀 윌까지 막혀 이지로 잡은 경우.
@@ -62,13 +63,13 @@ test("260레벨부터라도 285레벨까지 찾아 쉬운 보스로 되는 길�
   }
 });
 
-test("285레벨을 넘는 답은 내지 않고, 처음 권하는 레벨은 지금부터 두 칸씩이다", () => {
+test("285레벨을 넘는 답은 내지 않고, 처음 권하는 레벨은 짝수와 285레벨뿐이다", () => {
   for (const { id: goal } of TIERS) for (let level = 260; level <= 295; level++) for (const order of ["easy", "fewest"]) {
     for (const bossClears of [[], eight, [...basic, "lotus.hard", "verusHilla.hard"]]) {
       const b = build({ goal, order, bossClears, character: { level, exp: "0" } });
       const { row, columns, rows } = pathOf(b);
       assert.ok(row.now || row.level <= 285, goal + level);
-      assert.ok(row.now || row.level === 285 || (row.level - level) % 2 === 0, goal + level);
+      assert.ok(row.now || usualLevel(row.level), goal + level);
       if (level < 285 && rows.some(item => item.feasible && item.level >= level && item.level <= 285)) {
         assert.ok(columns.every(col => col.level <= 285), goal + level);
       }
@@ -76,16 +77,24 @@ test("285레벨을 넘는 답은 내지 않고, 처음 권하는 레벨은 지�
   }
 });
 
-test("버닝을 안 쓰면 사이 레벨도 직접 고를 수 있다", () => {
+test("레벨 목록에는 흔히 멈추는 레벨만 있고 다른 레벨은 직접 적는다", () => {
+  assert.deepEqual(usualLevels, [260, 262, 264, 266, 268, 270, 272, 274, 276, 278, 280, 282, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295]);
+  assert.deepEqual([260, 263, 282, 284, 285, 290].map(level => nextLevel(level, 1)), [262, 264, 285, 285, 286, 291]);
+  assert.deepEqual([262, 263, 284, 285, 286, 261].map(level => nextLevel(level, -1)), [260, 262, 282, 282, 285, 260]);
+
   const b = build();
   const html = columnsView(pathOf(b), false);
   assert.match(html, /버닝은 2레벨씩 올라서/);
-  for (let level = 270; level <= 295; level++) assert.match(html, new RegExp(`<option value="\\d+" (selected)?>${level} · `));
+  const shown = text => [...text.matchAll(/<option value="\d+" (?:selected)?>(\d+)/g)].map(m => Number(m[1]));
+  assert.deepEqual([...new Set(shown(html))], usualLevels.filter(level => level >= 270));
+  assert.match(html, /<option value="type">직접 입력/);
+  assert.match(columnsView(pathOf(b), false, true), /id="position-level"/);
   const index = burden(b).findIndex(row => row.level === 277);
   const picked = pathOf({ ...b, position: index });
   assert.equal(picked.row.level, 277);
   assert.doesNotMatch(columnsView(picked, false), /버닝은/);
   assert.ok(picked.columns.some(col => col.level === 278));
+  assert.ok(shown(columnsView(picked, false)).includes(277), "직접 적은 레벨은 고른 동안 목록에도 보인다");
 });
 
 test("이미 더 어려운 보스를 잡았으면 그만큼은 어렵게 치지 않는다", () => {
@@ -144,7 +153,7 @@ test("보스 판의 번호는 잡을 순서와 같고 못 잡는 보스는 빼�
   assert.deepEqual([...html.matchAll(/<u>(\d+)<\/u>/g)].map(m => Number(m[1])).toSorted((x, y) => x - y), [1, 2, 3]);
   assert.match(html, /data-action="skip" data-value="lucid.normal">노멀 루시드 못 잡아요/);
   // 파티로 잡은 보스를 체크하면 점수가 틀리므로 언제나 알린다.
-  for (const upTo of [false, true]) assert.match(text(boardView(b, summary(b), path, { upTo })), /혼자 잡은 보스만 체크하세요/);
+  assert.match(text(boardView(b, summary(b), path)), /혼자 잡은 보스만 체크하세요/);
   const skipped = build({ bossSkips: ["seren.normal"] });
   assert.match(boardView(skipped, summary(skipped), pathOf(skipped), { open: "seren" }), /노멀 세렌 다시 넣기/);
 });
@@ -180,7 +189,7 @@ test("못 잡는다고 뺀 보스보다 어려운 보스는 다른 길이 있으
       const able = Math.max(-1, ...bossClears.map(bossRank), bossRank(id) - 1);
       const over = BOSS_MISSIONS.map(row => row.id).filter(other => bossRank(other) > able || other === id);
       const easier = burden({ ...b, bossSkips: over }).filter(row => row.feasible && row.level >= level && row.level <= 285 &&
-        (row.level === 285 || (row.level - level) % 2 === 0));
+        (row.level === level || usualLevel(row.level)));
       const path = pathOf(b);
       assert.ok(path.picks.every(item => item.id !== id));
       if (easier.length) {
@@ -210,10 +219,10 @@ test("못 잡는다고 뺀 보스보다 어려운 보스는 다른 길이 있으
   assert.deepEqual(at(284), ["damien.hard"]);
 });
 
-test("기둥은 버닝으로 설 수 있는 레벨만 세운다", () => {
+test("기둥은 흔히 멈추는 레벨만 세운다", () => {
   for (const { id: goal } of TIERS) for (let level = 260; level < 285; level++) for (const bossClears of [[], eight, basic]) {
     const { columns } = pathOf(build({ goal, bossClears, character: { level, exp: "0" } }));
-    assert.ok(columns.every(col => col.now || col.level >= 285 || (col.level - level) % 2 === 0), goal + level + " " + columns.map(col => col.level));
+    assert.ok(columns.every(col => col.now || usualLevel(col.level)), goal + level + " " + columns.map(col => col.level));
   }
   const levels = extra => pathOf(build({ bossClears: basic, ...extra })).columns.map(col => col.level);
   assert.deepEqual(levels({ goal: "platinum" }).filter(level => level % 2), []);
@@ -260,18 +269,21 @@ test("기둥의 경험치는 반올림하지 않는다", () => {
 });
 
 test("난이도 칸은 난이도마다 잠금·보상·잡은 표시를 읽어 준다", () => {
-  for (const level of [260, 270, 280, 290]) for (const upTo of [false, true]) {
+  for (const level of [260, 270, 280, 290]) {
     const b = build({ character: { level, exp: "0" } });
     const info = summary(b);
     for (const boss of new Set(BOSS_MISSIONS.map(row => row.boss))) {
-      const html = boardView(b, info, pathOf(b), { open: boss, upTo });
+      const html = boardView(b, info, pathOf(b), { open: boss });
       for (const row of BOSS_MISSIONS.filter(item => item.boss === boss)) {
-        const button = html.match(new RegExp(`<button data-action="${upTo ? "up-to" : "boss"}" data-value="${row.id}"[^>]*>`))[0];
+        const buttons = html.match(new RegExp(`<button data-action="boss" data-value="${row.id}"[^>]*>`, "g"));
         const locked = !canEnter(row.id, level);
-        if (locked) assert.ok(button.includes(entryLevel(row.id) + "레벨부터"));
-        assert.equal(/ disabled/.test(button), locked, row.id + level);
-        assert.equal(/레벨부터/.test(button), locked);
-        assert.equal(/, 잡음"/.test(button), info.score.boss.completedIds.includes(row.id));
+        assert.equal(buttons.length, 2, "판과 펼친 칸에 하나씩");
+        for (const button of buttons) {
+          if (locked) assert.ok(button.includes(entryLevel(row.id) + "레벨부터"));
+          assert.equal(/ disabled/.test(button), locked, row.id + level);
+          assert.equal(/레벨부터/.test(button), locked);
+          assert.equal(/, 잡음"/.test(button), info.score.boss.completedIds.includes(row.id));
+        }
       }
     }
   }

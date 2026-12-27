@@ -1,4 +1,4 @@
-import { ADVANCED, coinAmounts, NORMAL, shopCost } from "./coin-shop.mjs";
+import { ADVANCED, COIN_MESO, coinAmounts, NORMAL, shopCost } from "./coin-shop.mjs";
 import { bossRoutes } from "./boss-routes.mjs";
 import { tierNames } from "./build-extra.mjs";
 import { WEEKLY } from "./challengers-s5-data.mjs";
@@ -84,18 +84,28 @@ function limitText({ limit, weekly }) {
   return limit === null ? "제한 없음" : `${n(limit)}개까지`;
 }
 
-// 담으면 살 수 있는 수 대신 드는 코인을 보여 준다.
-const priceText = (item, count) =>
-  count ? `${n(item.price)} × ${n(count)} = <b>${n(item.price * count)}</b>` : `${n(item.price)} · ${limitText(item)}`;
+// 만 메소 단위의 수를 「1억 3,000만 메소」처럼 적는다.
+function mesoText(man) {
+  const [eok, rest] = [Math.floor(man / 10000), man % 10000];
+  return `${[eok && `${n(eok)}억`, rest && `${n(rest)}만`].filter(Boolean).join(" ")} 메소`;
+}
+
+// 담으면 살 수 있는 수 대신 드는 코인을 보여 준다. 메소는 바로 앞에 적힌 코인을 어림한 값이다.
+function priceText(item, count, normal) {
+  const meso = normal ? ` <i class="meso">약 ${mesoText(item.price * (count || 1) * COIN_MESO)}</i>` : "";
+  return count ? `${n(item.price)} × ${n(count)} = <b>${n(item.price * count)}</b>${meso}`
+    : `${n(item.price)}${meso} <i>· ${limitText(item)}</i>`;
+}
 
 function row(item, count, coin) {
-  const { id, name, limit, step, local, pick } = item;
+  const { id, name, limit, step, local, pick, direct } = item;
   const by = step > 1 ? step : "";
   const button = (delta, sign, label, off) => `<button data-action="buy" data-value="${id}:${delta}" data-live="${id}${sign}"
     aria-label="${name} ${step}개 ${label}" ${off ? "disabled" : ""}>${sign}${by}</button>`;
   return `<li class="${count ? "on" : ""}" data-live="${id}">${art(item.art)}
     <div class="shop-name"><b>${name}</b>${picks[pick] ?? ""}${local ? '<span class="tag">챌섭 전용</span>' : ""}
-      <small>${coin}<span data-live="${id}price">${priceText(item, count)}</span></small></div>
+      <small>${coin}<span data-live="${id}price">${priceText(item, count, coin === coins[0])}</span></small>
+      ${direct ? `<small class="meso" data-live="${id}direct">메소로 바로 바르면 ${mesoText(direct * (count || 1)).replace(" 메소", "")}</small>` : ""}</div>
     <div class="step">${button(-step, "−", "빼기", !count)}
       <input type="text" inputmode="numeric" maxlength="4" data-shop="${id}" value="${count}" aria-label="${name} 살 개수">
       ${button(step, "+", "담기", count === limit)}
@@ -113,6 +123,7 @@ export function shopView(build, season) {
       <p class="hint">조건이 붙은 큐브는 쓸 곳이 있을 때 직접 담아 주세요. 이미 산 물건도 같이 담아 주세요.</p>
     </div>
     <h2>챌린저스 코인 상점</h2>
+    <p class="hint">메소는 코인 1개를 ${mesoText(COIN_MESO)}로 본 참고 값이에요. (솔 에르다 조각 약 530만 메소 기준)</p>
     ${list(NORMAL, shop, coins[0])}
     <h2>상급 코인 상점</h2>
     ${list(ADVANCED, shop, coins[1])}

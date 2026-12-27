@@ -252,3 +252,16 @@ test("미션이 끝난 뒤에는 앞으로 받을 코인을 더하지 않는다"
   assert.deepEqual([last.left, last.onPath], [1, true]);
   assert.deepEqual([over.left, over.onPath, over.coins], [0, false, summary(newBuild()).coins.total]);
 });
+
+test("코인 값 옆에 메소 어림값을 붙이고 상급 코인에는 붙이지 않는다", () => {
+  const html = shopView(setCount(newBuild(), "star17", 2), "");
+  const [normal, advanced] = html.split("상급 코인 상점");
+  assert.equal(normal.match(/<i class="meso">/g).length, NORMAL.length);
+  assert.doesNotMatch(advanced, /메소/);
+  assert.match(normal, /40 <i class="meso">약 520만 메소<\/i> <i>· 500개까지/);
+  assert.match(normal, /1,000 <i class="meso">약 1억 3,000만 메소<\/i>/);
+  assert.match(normal, /= <b>6,000<\/b> <i class="meso">약 7억 8,000만 메소<\/i>/);
+  assert.equal(normal.match(/메소로 바로 바르면 6,000만</g).length, 2);
+  assert.match(shopView(setCount(newBuild(), "premiumPet", 2), ""), /약 2억 6,000만 메소[\s\S]*메소로 바로 바르면 1억 2,000만<[\s\S]*메소로 바로 바르면 6,000만</);
+  assert.match(normal, /코인 1개를 13만 메소로 본 참고 값/);
+});

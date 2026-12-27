@@ -169,9 +169,11 @@ test("화면에 보스 21종과 난이도 37개, 시즌 미션 33개, 목표 10�
   const bosses = [...new Set(BOSS_MISSIONS.map(row => row.boss))];
   const list = bosses.map(open => boardView(build, info, path, { open })).join("");
   assert.equal(list.match(/data-action="open"/g).length, 21 * 21);
-  assert.equal(list.match(/data-action="boss"/g).length, 37);
+  // 난이도 단추는 판에 늘 있고, 펼친 보스에는 한 번 더 있다.
+  assert.equal(boardView(build, info, path).match(/data-action="boss"/g).length, 37);
+  assert.equal(list.match(/data-action="boss"/g).length, 37 * 21 + 37);
   // 스우는 익스트림만 체크해도 낮은 난이도까지 체크로 보인다.
-  assert.equal(boardView(build, info, path, { open: "lotus" }).match(/aria-pressed="true"/g).length, 3);
+  assert.equal(boardView(build, info, path).match(/aria-pressed="true"/g).length, 3);
   assert.equal(coinView(build, info).match(/data-mission=/g).length, 33);
   assert.equal(tierBand(info, path).match(/data-action="goal"/g).length, TIERS.length);
   assert.equal(rewards(info).match(/<article/g).length, 10);
