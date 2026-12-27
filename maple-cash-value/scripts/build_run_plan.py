@@ -116,7 +116,7 @@ def main():
         plan.append({
             'searchIndex': used,
             'account': (used - 1) // o['budget'] + 1,
-            'itemName': d['itemName'], 'axis': 'listing',
+            'itemName': d['itemName'], 'axis': d.get('axis') or 'listing',
             'grade': d.get('grade', '-'), 'topRank': d.get('topRank'),
             'band': '휴면 표본',
             'reason': '%s일째 · 81위 이하 표본' % d.get('ageDays'),

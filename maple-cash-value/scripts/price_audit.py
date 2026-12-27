@@ -37,13 +37,14 @@ TOP_RANK_GUARD = 20   # 상위 몇 위까지를 게이트 대상으로 볼지
 BANDS = [
     (20, 3, ('listing', 'market')),    # 1~20위   두 축 겹쳐
     (40, 7, ('listing', 'market')),    # 21~40위  두 축 겹쳐
-    (80, 21, ('listing',)),            # 41~80위  매물만
+    (80, 21, ('listing',)),            # 41~80위  매물만. 시세가 판매가를 정했으면 시세도(main)
 ]
 # 81위 이하와 어떤 상품에도 안 들어가는 행은 기본 휴면이다. --all 로만 부른다.
 
 # 휴지기 컬렉션(다음 회차 대기)의 상품도 가격을 아주 놓지는 않는다. 다음 회차가
 # 열리는 날 100개 넘는 구성품이 한꺼번에 몇 달 묵은 값이 되면 첫날 순위가 틀린다.
 # '휴지기 포함' 참고 순위 상위 RESTING_TOP 안을 떠받치는 행만, 매물만 느슨하게 본다.
+# 시세가 판매가를 정한 행은 시세도 같은 기한으로 본다(main).
 RESTING_TOP = 40
 RESTING_DAYS = 30
 
@@ -96,6 +97,11 @@ def age_days(value, now):
     return None if m is None else (now - m).total_seconds() / 86400.0
 
 
+def rounded_days(row):
+    """일수는 결과에 적을 때만 소수 한 자리로 줄인다. 반올림한 값으로 판정하면 14일 1시간이 14일로 읽힌다."""
+    return {k: round(v, 1) if k.endswith('Days') and isinstance(v, float) else v for k, v in row.items()}
+
+
 def round_meso(value):
     """app.js roundMeso 와 같다. 반올림 전에 비교하면 같은 값을 다르게 본다.
 
@@ -121,6 +127,8 @@ def grade_row(row, now):
     market_basis = basis            # 아래에서 basis 가 채택 축 이름으로 덮인다
     l_age = age_days(row.get('updatedAt') or row.get('collectedAt'), now)
     m_age = age_days(row.get('marketPriceAt') or row.get('marketHistoryCollectedAt'), now)
+    # m_age 는 마지막으로 팔린 날부터 센다. 이것은 시세 탭을 조사한 날부터 센다(6절).
+    m_seen = age_days(row.get('marketHistoryCollectedAt') or row.get('marketPriceAt'), now)
     count = row.get('resultCount') or 0
     status = row.get('status') or ''
 
@@ -128,13 +136,16 @@ def grade_row(row, now):
         'itemName': row['itemName'],
         'listingMeso': listing_raw,
         'marketMeso': market_raw,
-        'listingAgeDays': None if l_age is None else round(l_age, 1),
-        'marketAgeDays': None if m_age is None else round(m_age, 1),
+        # 급변 판정과 조사 기한도 이 값으로 가른다. 반올림은 내보낼 때만 한다(rounded_days).
+        'listingAgeDays': l_age,
+        'marketAgeDays': m_age,
+        'marketSeenDays': m_seen,
         'resultCount': count,
         'status': status,
         'marketBasis': basis,
-        # 계산기가 실제로 쓰는 값. 아래에서 덮어쓴다.
+        # 계산기가 실제로 쓰는 값과 그 값을 정한 축. 아래에서 덮어쓴다.
         'calcAdoptedMeso': 0,
+        'calcBasis': 'none',
     }
 
     if status == 'uncaptured':
@@ -164,69 +175,49 @@ def grade_row(row, now):
         # 높을 때 괴리가 작게 나와 등급이 부풀려진다(1억·1.4억이 28.57% → A).
         gap = abs(listing - market) / listing * 100
 
-    # 계산기(app.js priceFor)가 실제로 쓰는 값. 감사와 달리 legacyMax 도 후보에
-    # 넣는다 — 과대평가지만 상한 역할을 한다(9절, 의도한 차이).
+    # 계산기(app.js priceFor)가 실제로 쓰는 값. 며칠 지났는지와 상관없이 둘 중 낮은 쪽이다(4절).
+    # 감사와 달리 legacyMax 도 견준다 — 과대평가지만 상한 역할을 한다(9절, 의도한 차이).
     # 저매물 판정과 근사 순위는 화면과 같아야 하므로 이 값을 쓴다.
-    calc = [v for v in ((listing if listing and not l_stale else 0),
-                        (market if market and not m_stale else 0)) if v]
-    calc_adopted = min(calc) if calc else (market or listing)
+    calc_adopted = min(v for v in (listing, market) if v)
     info['calcAdoptedMeso'] = calc_adopted
+    info['calcBasis'] = 'listing' if calc_adopted == listing else 'market'
 
-    # 채택 근거: 낡은 값은 후보에서 뺀 뒤, 남은 것 중 낮은 쪽
-    candidates = []
-    if listing and not l_stale:
-        candidates.append(('listing', listing))
-    if market and not m_stale and basis != 'legacyMax':
+    # 감사 채택가도 낮은 쪽이다. 매물이 있으면 legacyMax 는 견주지 않는다.
+    candidates = [('listing', listing)] if listing else []
+    if market and (basis != 'legacyMax' or not listing):
         candidates.append(('market', market))
-    if not candidates:
-        # app.js 와 같다: 후보가 없으면 시세를 먼저 쓰고, 없으면 매물을 쓴다.
-        # (candidateMeso = marketHistoryMeso || listingMeso)
-        basis, adopted = ('market', market) if market else ('listing', listing)
-        thin = calc_adopted == listing and 0 < count <= THIN_LISTINGS
-        info['thinOnly'] = thin
-        # 저매물이 먼저다. 문서 5절은 저매물 단독 근거를 D 로 못박는다 —
-        # 신선한 legacyMax 가 있다고 C 로 올라가면 순위 제외 사유와 등급이 어긋난다.
-        if thin:
-            info.update(grade='D', basis=basis, adoptedMeso=adopted, gapRate=gap,
-                        reason='매물 %d건 단독 근거 · 이상치 위험' % count)
-        elif market_basis == 'legacyMax' and not m_stale:
-            # 날짜는 새것이어도 3개월 최고가는 교차검증이 아니다(9절). 낡음이 아니라 C.
-            info.update(grade='C', basis=basis, adoptedMeso=adopted, gapRate=gap,
-                        reason='시세가 legacyMax(3개월 최고가) · 체결 내역 재조회 필요')
-        else:
-            info.update(grade='D', basis=basis, adoptedMeso=adopted, gapRate=gap,
-                        reason='근거가 모두 %d일 초과로 낡음' % STALE_DAYS)
-        return info
-
     basis, adopted = min(candidates, key=lambda c: c[1])  # basis: 'listing' | 'market'
+
+    # 등급은 14일 안의 근거만 센다. 낡은 값은 판매가에는 남지만 다른 값을 확인해 주지는 못한다.
+    valid = []
+    if listing and not l_stale:
+        valid.append('listing')
+    if market and not m_stale and market_basis != 'legacyMax':
+        valid.append('market')
 
     # 저매물 단독 근거는 이상치 위험이 크다.
     # 쓸 수 없는 시세(낡음·legacyMax)가 있어도 교차검증이 아니므로 단독으로 본다.
     # app.js priceFor 와 같은 식. 교차검증으로 인정할 수 있는 시세만 방패가 된다.
-    market_cross = bool(market) and not m_stale and market_basis != 'legacyMax'
-    thin = (not market_cross and calc_adopted > 0 and calc_adopted == listing
-            and 0 < count <= THIN_LISTINGS)
-    info['thinOnly'] = thin
+    thin = 'market' not in valid and calc_adopted == listing and 0 < count <= THIN_LISTINGS
 
     if thin:
-        info.update(grade='D', basis=basis, adoptedMeso=adopted, gapRate=gap,
-                    reason='매물 %d건 단독 근거 · 이상치 위험' % count)
-    elif (len(candidates) == 2 and l_fresh and m_fresh
-          and gap is not None and gap <= GAP_OK):
-        info.update(grade='A', basis=basis, adoptedMeso=adopted, gapRate=gap,
-                    reason='매물·시세 모두 최신이고 괴리 %d%% 이내' % GAP_OK)
-    elif len(candidates) == 2 and gap is not None and gap <= GAP_WARN:
-        info.update(grade='B', basis=basis, adoptedMeso=adopted, gapRate=gap,
-                    reason='두 근거가 유효 · 괴리 %d%% 이내' % GAP_WARN)
-    elif len(candidates) == 2:
-        info.update(grade='C', basis=basis, adoptedMeso=adopted, gapRate=gap,
-                    reason='두 근거의 괴리가 %d%% 초과' % GAP_WARN)
-    elif market and row.get('marketPriceBasis') == 'legacyMax':
-        info.update(grade='C', basis=basis, adoptedMeso=adopted, gapRate=gap,
-                    reason='시세가 legacyMax(3개월 최고가) · 체결 내역 재조회 필요')
+        # 저매물이 먼저다. 문서 5절은 저매물 단독 근거를 D 로 못박는다 —
+        # 신선한 legacyMax 가 있다고 C 로 올라가면 순위 제외 사유와 등급이 어긋난다.
+        grade, reason = 'D', '매물 %d건 단독 근거 · 이상치 위험' % count
+    elif not valid and not (market_basis == 'legacyMax' and not m_stale):
+        grade, reason = 'D', '근거가 모두 %d일 초과로 낡음' % STALE_DAYS
+    elif len(valid) == 2 and l_fresh and m_fresh and gap <= GAP_OK:
+        grade, reason = 'A', '매물·시세 모두 최신이고 괴리 %d%% 이내' % GAP_OK
+    elif len(valid) == 2 and gap <= GAP_WARN:
+        grade, reason = 'B', '두 근거가 유효 · 괴리 %d%% 이내' % GAP_WARN
+    elif len(valid) == 2:
+        grade, reason = 'C', '두 근거의 괴리가 %d%% 초과' % GAP_WARN
+    elif not valid or (market and row.get('marketPriceBasis') == 'legacyMax'):
+        # 날짜는 새것이어도 3개월 최고가는 교차검증이 아니다(9절). 낡음이 아니라 C.
+        grade, reason = 'C', '시세가 legacyMax(3개월 최고가) · 체결 내역 재조회 필요'
     else:
-        info.update(grade='C', basis=basis, adoptedMeso=adopted, gapRate=gap,
-                    reason='교차검증 없음 · %s 단독' % ('매물' if basis == 'listing' else '시세'))
+        grade, reason = 'C', '교차검증 없음 · %s 단독' % ('매물' if valid == ['listing'] else '시세')
+    info.update(grade=grade, basis=basis, adoptedMeso=adopted, gapRate=gap, thinOnly=thin, reason=reason)
     return info
 
 
@@ -610,7 +601,7 @@ def main():
     spikes = {}
     for r in doc['prices']:
         g = by_key.get(nk(r['itemName'])) or {}
-        # 낡은 시세는 방패가 못 된다(4절). 등급 판정과 같은 기준으로 본다.
+        # 낡은 시세는 방패가 못 된다(5절). 등급 판정과 같은 기준으로 본다.
         m_age = g.get('marketAgeDays')
         market_cross = (bool(g.get('marketMeso')) and g.get('marketBasis') != 'legacyMax'
                         and m_age is not None and m_age <= STALE_DAYS)
@@ -660,9 +651,12 @@ def main():
             dormant += 1
             # 영영 안 보면 값이 올라도 순위로 올라올 수가 없다. 가장 오래된 것만
             # 표본으로 남겨 두고, 회차마다 몇 건씩 섞는다(build_run_plan --sample).
+            # 표본은 판매가를 정한 축을 본다. 낮은 쪽이 그대로면 다른 쪽이 올라도 값은 안 오른다.
             if backed:
+                by_market = g.get('calcBasis') == 'market'
                 dormant_rows.append({'itemName': g['itemName'],
-                                     'ageDays': g.get('listingAgeDays'),
+                                     'axis': 'market' if by_market else 'listing',
+                                     'ageDays': g.get('marketSeenDays' if by_market else 'listingAgeDays'),
                                      'topRank': rank, 'grade': g['grade']})
             if not show_all:
                 continue
@@ -671,8 +665,15 @@ def main():
 
         # 축마다 따로 기한을 본다. 매물만 낡았으면 매물만 다시 본다.
         ages = {'listing': g.get('listingAgeDays'), 'market': g.get('marketAgeDays')}
+        axes = tuple(band['axes'])
+        if 'market' not in axes and g.get('calcBasis') == 'market':
+            # 낡은 시세도 판매가에서 빠지지 않는다(4절). 시세가 판매가를 정한 행은 매물만 보는
+            # 대역이어도 시세를 같은 기한으로 다시 본다. 안 그러면 낮게 낡은 시세가 계속 남는다.
+            # 기한은 조사한 날로 센다. 드물게 팔리는 물건은 어제 봤어도 팔린 날이 오래됐다.
+            axes += ('market',)
+            ages['market'] = g.get('marketSeenDays')
         due, overdue = [], 0
-        for axis in band['axes']:
+        for axis in axes:
             age = ages.get(axis)
             if age is None or age >= band['targetDays']:
                 due.append(axis)
@@ -751,10 +752,10 @@ def main():
         'saleStatusCount': {k: list(status_by_name.values()).count(k)
                             for k in sorted(set(status_by_name.values()))},
         'now': now.isoformat(timespec='seconds'),
-        'rows': graded,
-        'dormantRows': sorted(dormant_rows,
-                              key=lambda r: -(r['ageDays'] or 999))[:60],
-        'verificationQueue': queue,
+        'rows': [rounded_days(g) for g in graded],
+        'dormantRows': [rounded_days(r) for r in
+                        sorted(dormant_rows, key=lambda r: -(999 if r['ageDays'] is None else r['ageDays']))[:60]],
+        'verificationQueue': [rounded_days(q) for q in queue],
         'note': '규칙 정본은 PRICE_VERIFICATION.md. 이 파일은 가격을 바꾸지 않는 감사 결과다.',
     }
     if out_path == '-':
@@ -770,7 +771,8 @@ def main():
         n = dist.get(g, 0)
         print('  등급 %s : %4d (%.0f%%)' % (g, n, n / len(graded) * 100))
     print()
-    guard = [q for q in queue if q['topRank'] and q['topRank'] <= TOP_RANK_GUARD]
+    guard = [g for g in graded if g['grade'] in ('C', 'D', 'F')
+             and best_rank.get(nk(g['itemName']), (math.inf, None))[0] <= TOP_RANK_GUARD]
     print('상위 %d위 안에서 등급 C 이하인 행: %d' % (TOP_RANK_GUARD, len(guard)))
     print()
     print('대역별 유지 목표')

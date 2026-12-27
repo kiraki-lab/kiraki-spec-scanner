@@ -5,8 +5,9 @@
 
 - 커밋마다 원장을 꺼내, 그 커밋에서 새로 조사된 행만 점으로 남긴다. 값과 조사 시각이 직전
   커밋과 같으면 점을 만들지 않는다. 같은 날 여러 번이면 그날 마지막 값 하나만 남긴다.
-- 점: 날짜(KST), 매물 최저가, 최근 체결가, 그 커밋 시각에 계산기가 쓴 판매가.
+- 점: 날짜(KST), 매물 최저가, 최근 체결 기록에서 정한 시세(9절), 그 값으로 계산한 판매가.
   판매가는 price_audit.grade_row 의 calcAdoptedMeso 를 그대로 쓴다. 규칙을 따로 두지 않는다.
+  지난 점도 지금 규칙으로 다시 계산하므로, 채택 규칙을 고치면 지난 점의 판매가도 같이 바뀐다.
   매물 0건·비정상 호가·값 없는 날도 그 규칙에 맡기고 지우지 않는다.
 - 캐릭터 정보(lastSearchRun.accounts 등)는 넣지 않는다. 점이 2개 미만인 상품은 뺀다.
 - 결과가 300KB 를 넘으면 필드 이름을 한 글자로 줄인다.
@@ -58,9 +59,13 @@ def signature(row):
 
 
 def survey_day(row, fallback):
-    """조사한 날(KST). 매물·시세 시각 중 늦은 쪽, 없으면 커밋 시각."""
+    """조사한 날(KST). 매물·시세를 조사한 시각 중 늦은 쪽, 없으면 커밋 시각.
+
+    marketPriceAt 은 조사한 날이 아니라 마지막으로 팔린 날이다. 그래도 같이 견준다. 8월 27일 원장에는
+    시세만 고치고 조사한 시각은 적지 않은 행이 있다. 19일에 팔린 값을 16일에 조사했을 수는 없으므로 그런 행은 팔린 날로 찍는다.
+    """
     seen = [m for m in (moment(row.get('updatedAt') or row.get('collectedAt')),
-                        moment(row.get('marketPriceAt') or row.get('marketHistoryCollectedAt'))) if m]
+                        moment(row.get('marketHistoryCollectedAt')), moment(row.get('marketPriceAt'))) if m]
     return (max(seen) if seen else fallback).astimezone(price_audit.KST).date().isoformat()
 
 
@@ -102,7 +107,7 @@ def render(items, last_at, keys):
         'version': 1,
         'generatedAt': last_at.isoformat() if last_at else None,
         'source': 'data/auction-prices.json git 이력',
-        'note': '점마다 날짜(KST) · 매물 최저가 · 최근 체결가 · 그날 계산에 쓴 판매가. 값이 없으면 null.',
+        'note': '점마다 조사한 날짜(KST) · 매물 최저가 · 최근 체결 기록에서 정한 시세 · 그 값으로 계산한 판매가. 값이 없으면 null.',
         'fields': list(keys),
         'items': {name: [dict(zip(keys, p)) for p in points] for name, points in items.items()},
     }

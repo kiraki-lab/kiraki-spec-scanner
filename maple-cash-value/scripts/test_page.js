@@ -87,12 +87,12 @@ const dayWords = value => {
 };
 const historyDoc = JSON.parse(fs.readFileSync(path.join(BASE, 'data', 'price-history.json'), 'utf8'));
 const [dKey, , , sKey] = historyDoc.fields;
-// 앱의 chartPoints 와 같게 중앙값의 3배 밖 점은 뺀다(튀는 체결 하나가 축을 망치지 않게).
+// 앱의 chartPoints 와 같게 중앙값의 3배 밖 점은 뺀다(튀는 체결 하나가 축을 망치지 않게). 마지막 점은 지금 값이라 남긴다.
 const salePoints = name => {
   const points = (historyDoc.items[name] || []).filter(point => point[sKey] > 0);
   const sorted = points.map(point => point[sKey]).sort((a, b) => a - b);
   const median = sorted[Math.floor(sorted.length / 2)];
-  return points.filter(point => point[sKey] <= median * 3 && point[sKey] >= median / 3);
+  return points.filter((point, index) => index === points.length - 1 || (point[sKey] <= median * 3 && point[sKey] >= median / 3));
 };
 
 const DAY_MS = 86400000;
@@ -416,12 +416,17 @@ const results = [];
 
     // 새로 조사하지 않고 시간이 지난 뒤. 시계를 마지막 조사에서 15일 뒤, 30일 앞뒤 한 시간으로 옮겨 본다.
     const lastSurvey = Math.max(...initial.rows.filter(isOften).map(oftenAt));
+    const pricedAt = new Map(initial.rows.map(row => [row.name, row.adoptedMeso]));
     for (const [label, after] of [['15일', 15 * DAY_MS], ['30일에서 한 시간 전', MONTH_MS - 3600000], ['30일에서 한 시간 뒤', MONTH_MS + 3600000]]) group(async check => {
       const at = new Date(lastSurvey + after);
       const later = await openPage(browser, server.url, { width: 1280, height: 900 }, { at });
-      await check(`마지막 조사 ${label}에도 흰 카드와 줄의 조사한 날이 맞는다`, async () => {
+      await check(`마지막 조사 ${label}에도 판매가가 그대로이고 흰 카드와 줄의 조사한 날이 맞는다`, async () => {
         const { page: lp } = later;
         const { rows } = await snapshot(lp);
+        // 조사를 더 하지 않았으면 며칠이 지나도 판매가는 그대로다. 날짜만으로 순위가 뛰면 안 된다.
+        const kept = rows.filter(row => pricedAt.has(row.name));
+        assert.ok(kept.length, '날짜가 지나자 순위가 비었다');
+        assert.deepStrictEqual(kept.map(row => [row.name, row.adoptedMeso]), kept.map(row => [row.name, pricedAt.get(row.name)]), '조사하지 않았는데 판매가가 달라졌다');
         const often = expectedOften(rows, at);
         assert.strictEqual(await lp.locator('.often-name').textContent(), often.name);
         assert.strictEqual(await lp.locator('.often-meta').textContent(), soldText(mainPiece(often), at));
@@ -488,6 +493,16 @@ const results = [];
 
     // 판매가 추이 그래프
     group(async check => {
+    await check('그래프의 마지막 판매가가 순위의 판매가와 같다', async () => {
+      // 원장이 먼저 올라가고 봇이 그래프 파일을 다시 만들기 전에는 견줄 수 없다.
+      if (Date.parse(historyDoc.generatedAt) !== Date.parse(auction.generatedAt)) {
+        console.log(`  건너뜀  그래프 파일(${historyDoc.generatedAt})이 원장(${auction.generatedAt})과 다른 회차다`);
+        return;
+      }
+      const singles = initial.rows.filter(row => !row.components && salePoints(row.name).length >= 2);
+      assert.ok(singles.length, '그래프가 있는 단품이 없다');
+      assert.deepStrictEqual(singles.map(row => [row.name, salePoints(row.name).pop()[sKey]]), singles.map(row => [row.name, row.adoptedMeso]));
+    });
     const graph = await openPage(browser, server.url, { width: 1280, height: 900 });
     await check('줄을 펼치면 판매가 그래프가 그려진다', async () => {
       const { page: gp } = graph;

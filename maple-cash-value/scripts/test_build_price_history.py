@@ -100,6 +100,32 @@ class BuildPriceHistoryTest(unittest.TestCase):
         short = json.loads(bph.render(items, last_at, bph.SHORT_KEYS))
         self.assertEqual(short['items']['A'][0], {'d': '2026-07-10', 'l': 180000000, 'm': None, 's': 180000000})
 
+    def test_survey_day_is_not_the_sale_day(self):
+        """marketPriceAt 은 마지막으로 팔린 날이다. 점의 날짜는 조사한 날이어야 한다."""
+        def market(price, sold, seen):
+            return dict(marketPriceMeso=price, marketPriceAt=sold, marketHistoryCollectedAt=seen,
+                        marketPriceBasis='recentSale', marketHistoryStatus='verified')
+        # 5일에 매물과 시세를 같이 조사했다. 마지막으로 팔린 것은 1일이다.
+        self.commit('2026-08-05T12:00:00+09:00', [
+            row('A', 200000000, '2026-08-05T11:00:00+09:00', **market(190000000, '2026-08-01', '2026-08-05T11:00:00+09:00'))])
+        # 9일에는 시세만 다시 조사했다. 마지막으로 팔린 것은 6일이다.
+        self.commit('2026-08-09T12:00:00+09:00', [
+            row('A', 200000000, '2026-08-05T11:00:00+09:00', **market(150000000, '2026-08-06', '2026-08-09T11:00:00+09:00'))])
+        items, _ = bph.build(self.repo, PATH)
+        self.assertEqual([p[0] for p in items['A']], ['2026-08-05', '2026-08-09'])
+        self.assertEqual([p[3] for p in items['A']], [190000000, 150000000])
+
+    def test_sale_after_the_recorded_survey(self):
+        """시세만 고치고 조사한 시각은 적지 않은 행(8월 27일 원장). 19일에 팔린 값이 16일 점을 덮으면 안 된다."""
+        def market(price, sold):
+            return dict(marketPriceMeso=price, marketPriceAt=sold, marketHistoryCollectedAt='2026-08-16T23:33:00+09:00',
+                        marketPriceBasis='recentSale', marketHistoryStatus='verified')
+        self.commit('2026-08-16T23:50:00+09:00', [row('A', 500000000, '2026-08-10T22:57:00+09:00', **market(550000000, '2026-08-15'))])
+        self.commit('2026-08-20T12:00:00+09:00', [row('A', 500000000, '2026-08-10T22:57:00+09:00', **market(188000000, '2026-08-19'))])
+        items, _ = bph.build(self.repo, PATH)
+        self.assertEqual([p[0] for p in items['A']], ['2026-08-16', '2026-08-19'])
+        self.assertEqual([p[3] for p in items['A']], [500000000, 188000000])
+
     def test_shallow_repo_stops(self):
         self.commit('2026-07-10T12:00:00+09:00', [row('A', 1, '2026-07-10T11:00:00+09:00')])
         self.commit('2026-07-11T12:00:00+09:00', [row('A', 2, '2026-07-11T11:00:00+09:00')])
