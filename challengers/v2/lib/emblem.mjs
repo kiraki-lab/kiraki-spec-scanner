@@ -31,9 +31,19 @@ export function newEmblem() {
   return { week: null, hunt: HUNT.max, weekly: [], first: [], topUp: false };
 }
 
-export function currentWeek(now) {
+function missionWeek(now) {
   const date = new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
-  return Math.max(1, Math.min(WEEKLY.maxWeeks, weekOf(date)));
+  return weekOf(date);
+}
+
+export function currentWeek(now) {
+  return Math.max(1, Math.min(WEEKLY.maxWeeks, missionWeek(now)));
+}
+
+export function currentWeekText(now) {
+  const week = missionWeek(now);
+  if (week < 1) return "미션 시작 전";
+  return week > WEEKLY.maxWeeks ? `미션 종료 · ${WEEKLY.maxWeeks}주차까지` : `지금 ${week}주차`;
 }
 
 const missions = new Map(BOSS_MISSIONS.map(row => [row.id, row]));

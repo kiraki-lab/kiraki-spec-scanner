@@ -116,3 +116,33 @@ test("보고 있지 않은 캐릭터의 저장 못 한 값도 남기고, 번호�
   assert.deepEqual([...unsaved], [3]);
   assert.deepEqual(levels(adoptStore(next, list([1, "X", 291], [2, "Y", 278]), unsaved)), [[1, "X", 291], [2, "Y", 278], [3, "A", 275]]);
 });
+
+test("같은 캐릭터를 두 탭에서 고치면 마지막으로 함께 읽은 기록과 비교해 양쪽 진행도를 지킨다", () => {
+  const base = newStore();
+  active(base).name = "가".repeat(24);
+  const mine = structuredClone(base);
+  const latest = structuredClone(base);
+  active(mine).build.character.level = 274;
+  active(latest).build.bossClears = ["zakum.chaos"];
+  const dirty = new Set([1]);
+  const next = validateStore(adoptStore(mine, latest, dirty, base));
+  assert.equal(next.profiles.length, 2);
+  assert.deepEqual(next.profiles[0], active(latest));
+  assert.deepEqual(active(next).build, active(mine).build);
+  assert.notEqual(active(next).name, active(latest).name);
+  assert.deepEqual([...dirty], [active(next).id]);
+  assert.equal(next.profiles.length, adoptStore(next, structuredClone(latest), dirty, latest).profiles.length);
+});
+
+test("동시에 같은 값으로 바꾸거나 다른 캐릭터만 바꿨으면 사본을 만들지 않는다", () => {
+  const base = newStore();
+  const mine = newStore();
+  active(mine).build.character.level = 274;
+  const same = adoptStore(mine, structuredClone(mine), new Set([1]), base);
+  assert.deepEqual(same, mine);
+  const other = structuredClone(base);
+  addProfile(other, "부캐");
+  active(other).build.character.level = 280;
+  const next = validateStore(adoptStore(mine, other, new Set([1]), base));
+  assert.deepEqual(next.profiles.map(p => p.build.character.level), [274, 280]);
+});

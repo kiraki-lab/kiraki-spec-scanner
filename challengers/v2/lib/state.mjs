@@ -107,21 +107,34 @@ export function releaseLocked(build) {
 
 // 다른 탭이 저장한 목록을 받아들인다. 이 탭에서 보던 캐릭터를 계속 보여 주고,
 // 아직 저장하지 못한 캐릭터(unsaved 의 번호)에만 이 탭의 값을 얹는다.
-// 지운 번호는 다시 쓰이므로 번호가 같아도 이름이 다르면 다른 캐릭터로 보고 새 번호로 따로 남긴다.
-export function adoptStore(mine, latest, unsaved) {
+// 같은 캐릭터를 동시에 고쳤는지는 양쪽이 마지막에 함께 읽은 값과 비교한다.
+// 입장 제한으로 화면에서만 푼 체크는 다른 탭에서 고친 것으로 세지 않는다.
+export function adoptStore(mine, latest, unsaved, base) {
   const profiles = [...latest.profiles];
   let activeProfileId = mine.activeProfileId;
   for (const own of mine.profiles.filter(profile => unsaved.has(profile.id))) {
     const index = profiles.findIndex(profile => profile.id === own.id);
-    if (index < 0) profiles.push(own);
-    else if (profiles[index].name === own.name) profiles[index] = own;
-    else {
-      const id = freeId([...profiles, ...mine.profiles]);
-      profiles.push({ ...own, id });
-      unsaved.delete(own.id);
-      unsaved.add(id);
-      if (own.id === mine.activeProfileId) activeProfileId = id;
+    if (index < 0) {
+      profiles.push(own);
+      continue;
     }
+    const remote = profiles[index];
+    const prior = base?.profiles.find(profile => profile.id === own.id);
+    const sameName = remote.name === own.name;
+    const unchanged = prior && prior.name === remote.name &&
+      JSON.stringify(releaseLocked(prior.build).build) === JSON.stringify(remote.build);
+    if (sameName && (!base || unchanged || JSON.stringify(own.build) === JSON.stringify(remote.build))) {
+      profiles[index] = own;
+      continue;
+    }
+    // 같은 번호가 재사용됐거나 양쪽 진행도가 다르면 한쪽을 덮지 않고 둘 다 남긴다.
+    const id = freeId([...profiles, ...mine.profiles]);
+    const suffix = " (사본 " + id + ")";
+    const name = sameName ? own.name.slice(0, 24 - suffix.length).replace(/[\uD800-\uDBFF]$/, "") + suffix : own.name;
+    profiles.push({ ...own, id, name });
+    unsaved.delete(own.id);
+    unsaved.add(id);
+    if (own.id === mine.activeProfileId) activeProfileId = id;
   }
   if (!profiles.some(profile => profile.id === activeProfileId)) activeProfileId = latest.activeProfileId;
   return { ...latest, profiles, activeProfileId };

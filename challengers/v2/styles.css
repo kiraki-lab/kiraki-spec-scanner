@@ -130,6 +130,7 @@ main { border-top: 1px solid var(--line); }
 #level-pick { min-height: 0; height: 40px; width: 66px; padding: 0 0 0 4px; border: 0; margin-right: 4px; font-weight: 400; }
 #level-pick option { font: 16px system-ui, sans-serif; }
 .level-box label + label { margin-left: 8px; font-size: 16px; color: var(--muted); }
+#exp { width: 6.5ch; }
 
 .band { background: var(--band); color: #fff; }
 .legend { display: flex; gap: 18px; padding-top: 10px; font-size: 14px; }
@@ -511,7 +512,6 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 2px 0; vertical-align:
   .level-box button { width: 36px; height: 42px; }
   .level-box input { width: 36px; }
   .level-box label + label { margin-left: 4px; font-size: 14px; }
-  .level-box label + label input { width: 28px; }
   .me { flex-wrap: wrap; }
   .me .level-box { flex: none; }
   .jump { display: block; min-height: 44px; border: 1px solid var(--edge); border-radius: 6px; padding: 0 10px; }
@@ -542,7 +542,8 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 2px 0; vertical-align:
   .cols small, .more { font-size: 12px; }
   .stop { font-size: 16px; }
   .other { font-size: 0; gap: 0; }
-  .other select { width: 148px; }
+  #columns .head2 { flex-wrap: wrap; }
+  .other select { field-sizing: content; min-width: 148px; }
   .head2 h2 { white-space: nowrap; }
   .reward { font-size: 15px; gap: 6px 16px; }
   .reward button { width: 100%; }
@@ -629,4 +630,16 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 2px 0; vertical-align:
   #recommend td small { display: block; margin: 0; }
   .rec-boss { font-size: 11px; padding: 3px 5px; }
   #recommend .primary { width: 100%; }
+}
+@media (max-width: 440px) {
+  .bulk { align-items: flex-end; }
+  .bulk label { flex-direction: column; align-items: stretch; gap: 4px; }
+  .bulk select { flex: none; }
+}
+
+.back-answer { display: none; }
+@media (max-width: 860px) {
+  .undo { flex-wrap: wrap; }
+  .undo span { flex-basis: 100%; }
+  .undo .back-answer, .undo [data-action="undo"] { display: block; min-height: 44px; padding: 0 8px; }
 }

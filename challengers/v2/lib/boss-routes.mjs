@@ -5,13 +5,13 @@ import { bossScore, levelScore } from "./challengers-score.mjs";
 import { newBuild } from "./state.mjs";
 
 const rows = [
-  ["bronze", 260, "slime.normal"],
+  ["bronze", 260, "slime.normal"], ["bronze", 264, "papulatus.chaos"],
   ["silver", 270, "mayrin.normal"], ["silver", 264, "lucid.normal"],
   ["gold", 276, "mayrin.normal"], ["gold", 272, "dusk.normal"], ["gold", 268, "lotus.hard"],
   ["platinum", 278, "darknell.normal"], ["platinum", 274, "damien.hard"],
   ["emerald", 282, "verusHilla.normal"], ["emerald", 278, "will.hard"],
   ["sapphire", 280, "darknell.hard"], ["sapphire", 278, "verusHilla.hard"],
-  ["diamond", 284, "verusHilla.hard"], ["diamond", 282, "hilde.normal"],
+  ["diamond", 285, "verusHilla.hard"], ["diamond", 282, "hilde.normal"],
   ["master", 285, "blackMage.hard", 50], ["master", 282, "kalos.easy"],
   ["grandmaster", 285, "hilde.hard", 50],
   ["ranking", 285, "hilde.extreme"],

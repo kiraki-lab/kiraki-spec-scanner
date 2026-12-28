@@ -9,7 +9,7 @@ import { applyPlan, number, seasonInfo, summary } from "./lib/view-model.mjs";
 import { applyQuestion, capOptions, coinView, emblemView, rewards } from "./lib/render.mjs";
 import { clearsAt, nextLevel, pathOf, setBossClear, toggleSkip, usualLevels } from "./lib/path.mjs";
 import { boardView, columnsView, headline, tierBand } from "./lib/path-view.mjs";
-import { currentWeek, importFirstBosses } from "./lib/emblem.mjs";
+import { currentWeekText, importFirstBosses } from "./lib/emblem.mjs";
 import {
   emptyShop, fillFirst, forecast, loadCoinChoice, maxCount, readCoinAmount, readCount,
   saveCoinChoice, setCount, shopFunds,
@@ -39,11 +39,16 @@ let restoring = false;
 let dirty = false;
 const edited = new Set();
 let protectOriginal = false;
+let splitProfile = false;
+let editedInput = null;
 // 이 탭이 마지막으로 읽거나 쓴 저장값. 지금 저장값과 다르면 다른 탭이 고친 것이다.
 let seen = null;
+// 저장 직전에 읽은 값과 이 탭에서 고친 캐릭터. 다른 탭의 저장 알림이 뒤늦게 올 수 있다.
+let lastWrite = null;
 // 못 들어가는 보스 체크를 풀어서 보여 주는 빌드 → 저장돼 있던 원래 빌드.
 const originals = new WeakMap();
 let pendingSave, messageTimer, pendingRender = null;
+let notifiedGoal = null;
 // 하드 스우·데미안 중 고른 쪽. 저장하지 않고 화면에서만 기억한다.
 let pairPick = null;
 // 코인 탭에서 보는 쪽.
@@ -58,6 +63,7 @@ function warn(message) {
 }
 
 function notify(message, ms = 3500) {
+  notifiedGoal = null;
   const box = byId("notice");
   clearTimeout(messageTimer);
   if (box.contains(document.activeElement)) document.querySelector('[data-action="copy"]').focus({ preventScroll: true });
@@ -94,23 +100,52 @@ function openStore(loaded) {
 const stored = () => ({ ...store, profiles: store.profiles.map(profile =>
   ({ ...profile, build: originals.get(profile.build) ?? profile.build })) });
 
+function syncAfterTyping() {
+  // change와 focusout이 끝나면, 버린 입력에도 상대 탭의 최신 값을 보여 준다.
+  // 확정한 입력은 flush에서 편집을 시작했던 원본과 비교한다.
+  setTimeout(() => { if (!dirty) pull(); }, 0);
+}
+
 // 다른 탭이 저장한 진행도가 있으면 먼저 읽어 온다. 옛 값으로 덮어쓰지 않게 저장하기 전에도 부른다.
-function pull() {
+function pull(event) {
   if (protectOriginal) return;
   const before = active(store);
   let text;
-  try { text = localStorage.getItem(storageKey); } catch { return; }
-  if (text === null || text === seen) return;
-  try { store = adoptStore(store, openStore(validateStore(JSON.parse(text))), edited); }
-  catch { return protect(); }
+  try { text = localStorage.getItem(storageKey); } catch {
+    if (dirty) warn("기존 진행도를 읽을 수 없으니 백업을 내보내 주세요.");
+    return false;
+  }
+  // 두 탭이 같은 원본에서 시작해 이 탭이 먼저 쓴 값을 읽지 못한 채 덮을 수도 있다.
+  // 이때는 저장소에 남은 내 값과 storage 알림에만 남은 상대 값을 함께 보존한다.
+  const late = lastWrite && event?.key === storageKey && text === seen &&
+    event.oldValue === lastWrite.before && event.newValue !== null && event.newValue !== seen;
+  if (!late && (text === null || text === seen)) return;
+  // 입력 도중 원본을 바꾸면 두 탭에서 같은 칸을 고친 사실을 놓치게 된다.
+  if (!late && !dirty && !shared && editedInput?.isConnected &&
+      editedInput === document.activeElement && editedInput.id !== "coin-amount") {
+    editedInput.addEventListener("focusout", syncAfterTyping, { once: true });
+    return;
+  }
+  try {
+    const previous = late ? lastWrite.before : seen;
+    const base = previous === null ? newStore() : validateStore(JSON.parse(previous));
+    const remote = openStore(validateStore(JSON.parse(late ? event.newValue : text)));
+    if (late) for (const id of lastWrite.ids) edited.add(id);
+    const previousIds = new Set(edited);
+    store = adoptStore(store, remote, edited, base);
+    if ([...edited].some(id => !previousIds.has(id))) splitProfile = true;
+  } catch { return protect(); }
   seen = text;
+  lastWrite = null;
+  if (late) scheduleSave();
   if (shared) return;
   // 되돌리기는 이 탭의 옛 기록이라 다른 탭에서 고친 것을 지울 수 있다.
   undo = null;
   // 레벨을 적는 중이면 적던 값을 지우지 않는다. 다른 캐릭터로 바뀌었으면 적던 값을 버린다.
   const now = active(store);
   const input = ["level", "exp", "position-level"].map(byId).find(input => input && input === document.activeElement);
-  if (!input || now.id !== before.id || now.name !== before.name) {
+  const keptAsCopy = now.build === before.build && edited.has(now.id);
+  if (!input || (!keptAsCopy && (now.id !== before.id || now.name !== before.name))) {
     typing = null;
     return render();
   }
@@ -131,22 +166,31 @@ function pull() {
 
 function flush() {
   clearTimeout(pendingSave);
-  if (dirty) pull();
-  if (!dirty || protectOriginal) return;
+  if (!dirty || pull() === false || protectOriginal) return;
   try {
+    const before = seen;
     seen = saveStore(localStorage, stored());
+    lastWrite = seen === before ? null : { before, ids: new Set(edited) };
     dirty = false;
     edited.clear();
-    warn("");
+    warn(splitProfile ? "두 탭에서 고친 진행도를 캐릭터 목록에 따로 저장했어요." : "");
+    splitProfile = false;
   } catch {
     warn("자동 저장을 못 했어요. 백업 내보내기로 진행도를 보관해 주세요.");
   }
 }
 
+// 두 탭 모두 같은 값을 읽은 직후에 쓰는 경우까지 막는다.
+// 페이지를 떠날 때는 잠금 대기 중에도 마지막 편집이 남도록 동기 저장한다.
+function saveInOrder() {
+  if (!navigator.locks) return flush();
+  navigator.locks.request(storageKey, flush).catch(() => flush());
+}
+
 function scheduleSave() {
   dirty = true;
   clearTimeout(pendingSave);
-  pendingSave = setTimeout(flush, 180);
+  pendingSave = setTimeout(saveInOrder, 180);
 }
 
 function renderEmblem(now) {
@@ -171,15 +215,15 @@ function renderRecommend(now, info) {
 
 const laterCoins = (data, info) => forecast(data, pathOf(data, pairPick), info.score.status === "reached", new Date());
 
-function renderShopFunds(data, info) {
-  syncCoinChoices(byId("coin-choice"), coinChoice);
-  byId("coin-sum").innerHTML = shopSummary(data, shopFunds(coinChoice, info.coins, coinForecast));
+function renderShopFunds(data, info, choice = coinChoice) {
+  syncCoinChoices(byId("coin-choice"), choice);
+  byId("coin-sum").innerHTML = shopSummary(data, shopFunds(choice, info.coins, coinForecast));
 }
 
 function chooseCoins(choice) {
   if (coinChoice !== choice) {
     coinChoice = choice;
-    saveCoinChoice(choice);
+    if (!saveCoinChoice(choice)) notify("가진 코인 수를 저장하지 못했어요.");
   }
   const data = build();
   renderShopFunds(data, summary(data));
@@ -219,15 +263,18 @@ function renderCoins(data, info) {
   }
 }
 
-let lastWeek;
+let lastPeriod;
 function updateSeason() {
   const now = new Date();
-  const week = currentWeek(now);
-  if (tab === "emblem" && week !== lastWeek) renderEmblem(now);
-  if (tab === "recommend" && week !== lastWeek) renderRecommend(now);
-  if (tab === "coins" && week !== lastWeek) renderCoins(build(), summary(build()));
-  lastWeek = week;
   const info = seasonInfo(now);
+  // 문장 표의 주차는 종료 후에도 13이다. 마감 시점은 진행 기간이 바뀔 때 따로 갱신한다.
+  const period = currentWeekText(now);
+  if (period !== lastPeriod) {
+    if (tab === "emblem") renderEmblem(now);
+    if (tab === "recommend") renderRecommend(now);
+    if (tab === "coins") renderCoins(build(), summary(build()));
+    lastPeriod = period;
+  }
   byId("season").textContent = info[0].split(" · ")[0] + " · 미션 마감 " + info[1].split(" · ").at(-1).replace("미션 마감 ", "");
   byId("season-full").textContent = info.join(" · ");
 }
@@ -302,6 +349,7 @@ function openTyping(kind) {
 
 function render() {
   const data = build();
+  if (notifiedGoal && (data.goal !== notifiedGoal || tab !== "path")) notify("");
   if (pendingRender !== null) {
     cancelAnimationFrame(pendingRender);
     pendingRender = null;
@@ -355,7 +403,8 @@ const tierName = id => tiers.find(tier => tier.id === id).name.replace(/\(.*\)/,
 // 받침이 있으면 「으로」, 없거나 ㄹ이면 「로」.
 const toTier = id => {
   const name = tierName(id);
-  return name + ((name.charCodeAt(name.length - 1) - 0xAC00) % 28 % 8 ? "으로" : "로");
+  const final = (name.charCodeAt(name.length - 1) - 0xAC00) % 28;
+  return name + (final === 0 || final === 8 ? "로" : "으로");
 };
 
 // 점수로 목표가 바뀌면 추천 탭에서 골라 둔 다른 티어의 빌드도 놓는다.
@@ -367,6 +416,7 @@ function setBuild(changed, previous = null, text = "") {
     // 마지막 티어까지 다 채웠으면 더 옮길 목표가 없다.
     const moved = current.id === next.goal ? "" : ` 목표를 ${toTier(next.goal)} 옮겼어요.`;
     notify(score.status === "reached" ? `${tierName(current.id)} 달성!${moved}` : `목표를 ${toTier(next.goal)} 되돌렸어요.`);
+    notifiedGoal = next.goal;
   }
   undo = previous;
   undoText = text;
@@ -405,6 +455,8 @@ function renderAfterEdit() {
   }
 }
 
+const typedLevel = text => /^\d{3}$/.test(text.trim()) ? Number(text) : NaN;
+
 function setCharacter(level, exp) {
   const data = build();
   if (!Number.isInteger(level) || level < minLevel || level > maxLevel || expUnits(exp) === null) {
@@ -434,7 +486,8 @@ function pickPosition(index) {
 function pickLevel(text) {
   const rows = pathOf(build()).rows;
   const now = rows.findIndex(row => row.now);
-  const row = rows.slice(now).find(item => item.level === Number(text));
+  const level = typedLevel(text);
+  const row = rows.slice(now).find(item => item.level === level);
   if (row) setBuild({ ...build(), position: row.index });
   // 옆 단추를 누르던 중이면 그 클릭이 끝난 뒤에 목록으로 되돌린다.
   renderAfterEdit();
@@ -459,11 +512,12 @@ function resetView(save = false) {
   pairPick = null;
   openBoss = null;
   typing = null;
+  editedInput = null;
   byId("profile-menu").open = false;
   // 캐릭터 목록을 바꾼 것은 다른 탭과 섞이지 않게 바로 저장한다.
   if (save) {
     dirty = true;
-    flush();
+    saveInOrder();
   }
   render();
 }
@@ -538,6 +592,8 @@ async function importBackup(file) {
     seen = saveStore(localStorage, backup);
   } catch { return notify("백업을 저장할 수 없어 기존 진행도를 유지했어요."); }
   dirty = protectOriginal = false;
+  lastWrite = null;
+  splitProfile = false;
   edited.clear();
   warn("");
   store = openStore(backup);
@@ -546,12 +602,17 @@ async function importBackup(file) {
 }
 
 document.addEventListener("input", event => {
+  if (event.target.type === "text") editedInput = event.target;
   if (event.target.id !== "coin-amount") return;
-  chooseCoins(readCoinAmount(event.target.value) ?? "season");
+  // 입력 중에는 잔액만 미리 보여 준다. 잘못 적은 수로 직전 선택을 덮지 않는다.
+  const value = event.target.value.trim();
+  const preview = value ? readCoinAmount(value) ?? coinChoice : "season";
+  renderShopFunds(build(), summary(build()), preview);
 });
 
 document.addEventListener("change", event => {
   const el = event.target;
+  if (el === editedInput) editedInput = null;
   const data = build();
   if (el.dataset.emblem) {
     const key = el.dataset.emblem;
@@ -566,9 +627,10 @@ document.addEventListener("change", event => {
   switch (el.id) {
     case "coin-amount": {
       const amount = readCoinAmount(el.value);
-      if (amount === null) {
-        if (el.value.trim()) notify("가진 코인은 0~200,000개로 적어 주세요.");
+      if (amount === null && el.value.trim()) {
+        notify("가진 코인은 0~200,000개로 적어 주세요.");
         el.value = "";
+        return renderShopFunds(data, summary(data));
       }
       return chooseCoins(amount ?? "season");
     }
@@ -579,7 +641,7 @@ document.addEventListener("change", event => {
       if (el.value === "type") return openTyping("level");
       return setCharacter(Number(el.value), byId("exp").value.trim());
     case "level": case "exp":
-      return setCharacter(Number(byId("level").value), byId("exp").value.trim());
+      return setCharacter(typedLevel(byId("level").value), byId("exp").value.trim());
     case "position":
       return el.value === "type" ? openTyping("position") : pickPosition(Number(el.value));
     case "up-to": return checkBosses(el.value);
@@ -603,8 +665,9 @@ document.addEventListener("focusout", event => {
   }
   // 다른 탭의 저장값을 읽고 되살린 값에는 change 가 오지 않는다.
   const { level, exp } = build().character;
-  if (Number(byId("level").value) !== level || byId("exp").value.trim() !== exp) {
-    setCharacter(Number(byId("level").value), byId("exp").value.trim());
+  const typed = typedLevel(byId("level").value);
+  if (typed !== level || byId("exp").value.trim() !== exp) {
+    setCharacter(typed, byId("exp").value.trim());
   }
   if (wasTyping) renderAfterEdit();
 });
@@ -811,7 +874,32 @@ document.addEventListener("keydown", event => {
 byId("profile-name").addEventListener("click", event => { if (shared) event.preventDefault(); });
 window.addEventListener("resize", placeMenu);
 window.addEventListener("hashchange", openHash);
-window.addEventListener("pagehide", flush);
+// 새로고침하면 편집 중인 칸에는 change가 오지 않을 수 있다.
+// 완성된 값만 반영하고, 레벨을 낮춰 보스 체크가 풀릴 때는 확인 없이 진행하지 않는다.
+function leavePage() {
+  const input = editedInput;
+  editedInput = null;
+  if (input?.isConnected) {
+    const data = build();
+    const value = input.value.trim();
+    if (input.id === "level" || input.id === "exp") {
+      const level = input.id === "level" ? typedLevel(value) : data.character.level;
+      const exp = input.id === "exp" ? value : data.character.exp;
+      if (Number.isInteger(level) && level >= minLevel && level <= maxLevel &&
+          expUnits(exp) !== null && data.bossClears.every(id => canEnter(id, level))) {
+        setBuild({ ...data, character: { level, exp }, position: null });
+      }
+    } else if (input.dataset.shop && /^\d+(?:,\d{3})*$/.test(value)) {
+      setBuild(setCount(data, input.dataset.shop, readCount(value)));
+    } else if (input.id === "coin-amount" && (!value || readCoinAmount(value) !== null)) {
+      chooseCoins(readCoinAmount(value) ?? "season");
+    } else if (input.id === "position-level" && /^\d{3}$/.test(value)) {
+      pickLevel(value);
+    }
+  }
+  flush();
+}
+window.addEventListener("pagehide", leavePage);
 window.addEventListener("storage", pull);
 window.addEventListener("pageshow", pull);
 document.addEventListener("visibilitychange", () => {

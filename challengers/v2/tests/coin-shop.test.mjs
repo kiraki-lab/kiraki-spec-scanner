@@ -207,6 +207,20 @@ test("가진 코인은 쉼표가 있는 0~200,000 정수만 읽는다", () => {
   for (const bad of ["", " ", "1,2", ",", "-1", "1.5", "3만", "1e5", "200,001"]) assert.equal(readCoinAmount(bad), null);
 });
 
+test("코인 수를 저장하지 못한 경우 화면에서 알릴 수 있다", () => {
+  const ok = { localStorage: { setItem() {} } };
+  const full = { localStorage: { setItem() { throw new Error("full"); } } };
+  assert.equal(saveCoinChoice(30000, full), false);
+  assert.equal(saveCoinChoice(30000, ok), true);
+});
+
+test("상점 수량에 1,000을 붙여넣어도 마지막 숫자가 잘리지 않는다", () => {
+  const html = shopView(newBuild(), "");
+  const input = html.match(/<input [^>]*data-shop="blackFlame"[^>]*>/)[0];
+  const limit = Number(input.match(/maxlength="(\d+)"/)?.[1] ?? Infinity);
+  assert.equal(readCount("1,000".slice(0, limit)), 1000);
+});
+
 test("가진 코인만 따로 저장하고 잘못된 값이나 저장소 오류가 있으면 시즌 끝까지로 시작한다", () => {
   const build = newBuild();
   const link = encodeBuild(build);

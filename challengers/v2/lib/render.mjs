@@ -1,6 +1,6 @@
 import { BOSS_MISSIONS, SEASON_MISSIONS, WEEKLY, WEEKLY_GROWTH } from "./challengers-s5-data.mjs";
 import { bossLabel, buffLabels } from "./build-extra.mjs";
-import { emblemResult, FIRST_BOSSES, HUNT, TARGET, WEEKLY_BOSSES } from "./emblem.mjs";
+import { currentWeekText, emblemResult, FIRST_BOSSES, HUNT, TARGET, WEEKLY_BOSSES } from "./emblem.mjs";
 import { badge, icon } from "./icons.mjs";
 import { ladder, levelText, number as n } from "./view-model.mjs";
 import { bossRank } from "./boss-order.mjs";
@@ -95,7 +95,7 @@ function nextStageText(row) {
 }
 
 export function emblemView({ emblem, character }, now) {
-  const { autoWeek, selected, forecast, stages, firstIds, next, possible, targetWeek } =
+  const { selected, forecast, stages, firstIds, next, possible, targetWeek } =
     emblemResult(emblem, character.level, now);
   const { week, hunt, weekly, first, total, stage, bought, mp } = selected;
   const option = (value, label, active) =>
@@ -113,7 +113,7 @@ export function emblemView({ emblem, character }, now) {
     <h2>${badge("crest")}도전의 문장 · 아이템 버닝 PLUS</h2>
     <div class="emblem-settings">
       <label>주차<select id="emblem-week">
-        ${option("", `자동(지금 ${autoWeek}주차)`, emblem.week === null)}
+        ${option("", `자동(${currentWeekText(now)})`, emblem.week === null)}
         ${forecast.map(row => option(row.week, row.week + "주차", row.week === emblem.week)).join("")}
       </select></label>
       <label>주당 사냥 문장<select id="emblem-hunt">

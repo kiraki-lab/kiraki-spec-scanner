@@ -2,6 +2,7 @@ import { bossLabel, tiers } from "./build-extra.mjs";
 import { badge, icon } from "./icons.mjs";
 import { compareBuild, groups, planOutcome, selection } from "./recommend.mjs";
 import { number } from "./view-model.mjs";
+import { currentWeekText } from "./emblem.mjs";
 
 const tagPaths = {
   무과금: "M2 8a6 6 0 1 0 12 0a6 6 0 1 0-12 0M4 4l8 8",
@@ -110,7 +111,7 @@ export function recommendView(build, key, now, info) {
         </div>
       </div>
       <div class="card">
-        <h2>${plan.name} · 내 진행 비교${weekly ? " · 지금 " + week + "주차" : ""}</h2>
+        <h2>${plan.name} · 내 진행 비교${weekly ? " · " + currentWeekText(now) : ""}</h2>
         <p class="hint">내가 잡은 보스에는 ✓가 붙어요.</p>
         <table aria-label="빌드 목표와 내 진행">
           <thead><tr><th>${goal ? "구분" : "주차"}</th><th>빌드 레벨</th><th>빌드가 잡는 보스</th><th>나</th></tr></thead>
