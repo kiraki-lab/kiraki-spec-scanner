@@ -92,8 +92,10 @@ export function loadCoinChoice(host = globalThis) {
 }
 
 export function saveCoinChoice(choice, host = globalThis) {
-  try { host.localStorage.setItem(choiceKey, String(choice)); }
-  catch { /* 지금 화면의 선택은 유지한다. */ }
+  try {
+    host.localStorage.setItem(choiceKey, String(choice));
+    return true;
+  } catch { return false; }
 }
 
 export function shopFunds(choice, now, later) {

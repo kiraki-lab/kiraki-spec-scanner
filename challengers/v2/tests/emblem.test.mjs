@@ -9,6 +9,14 @@ import {
   active, addProfile, decodeBuild, encodeBuild, loadStore, newBuild, newStore, saveStore, validateBuild,
 } from "../lib/state.mjs";
 
+test("미션 마감 뒤에는 마지막 주차 표를 유지하되 지금 13주차라고 하지 않는다", () => {
+  const end = new Date("2027-03-18T00:00:00+09:00");
+  const view = emblemView(newBuild(), end);
+  assert.match(view, /13주차까지 모은 문장/);
+  assert.doesNotMatch(view, /지금 13주차/);
+  assert.match(view, /미션 종료/);
+});
+
 const now = new Date("2026-12-19T04:00:00Z");
 const result = (patch, level = 280) => emblemResult({ ...newEmblem(), ...patch }, level, now);
 const all = FIRST_BOSSES.map(row => row.id);

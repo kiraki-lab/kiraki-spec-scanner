@@ -15,6 +15,16 @@ const week2 = new Date("2026-12-23T15:00:00Z");
 const me = { ...newBuild(), character: { level: 280, exp: "99" } };
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
+test("미션 마감 뒤에는 주차 빌드의 마지막 비교와 종료 표시를 함께 보여 준다", () => {
+  const key = recBuilds.find(p => p.weeks.length > 2).key;
+  const before = recommendView(me, key, new Date("2027-03-17T23:59:59+09:00"));
+  const after = recommendView(me, key, new Date("2027-03-18T00:00:00+09:00"));
+  assert.match(before, /지금 13주차/);
+  assert.match(after, /13주차까지 보스/);
+  assert.doesNotMatch(after, /지금 13주차/);
+  assert.match(after, /미션 종료/);
+});
+
 test("공개 데이터와 추천 화면은 익명이고 상단의 공식 채널 링크만 유지한다", () => {
   const data = read("../lib/rec-builds-data.mjs").replaceAll("\r\n", "\n");
   assert.equal(data.trim(), "export const recBuilds = " + JSON.stringify(recBuilds, null, 2) + ";");

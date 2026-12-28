@@ -14,6 +14,9 @@ const split = id => id.split(".");
 const goals = tiers.slice(1);
 const tierName = tier => tier.name.replace(/\(.*\)/, "");
 export const levelName = row => row.level + (Number(row.exp) ? ` ${row.exp}%` : "");
+// 긴 경험치에 보스 수가 가려지지 않게 목록에서만 계산에 쓰는 세 자리까지 보인다.
+const optionLevel = row => String(row.exp).length > 6
+  ? levelName({ ...row, exp: expUnits(row.exp) / 1000 }) : levelName(row);
 const hot = text => `<span class="hot">${text}</span>`;
 
 // 받침이 있으면 이에요, 없으면 예요.
@@ -91,13 +94,13 @@ export function columnsView({ columns, rows, row, picks, pair, suggested }, reac
   const now = rows.findIndex(item => item.now);
   const listed = item => item.now || item.selected || item.index === suggested || usualLevel(item.level);
   const options = rows.slice(now).filter(listed).map(item => `<option value="${item.index}" ${item.selected ? "selected" : ""}>${
-    levelName(item)} · ${item.feasible ? item.bossCount ? `보스 ${item.bossCount}종` : "바로 달성" : "아직 안 돼요"}</option>`).join("");
+    optionLevel(item)} · ${item.feasible ? item.bossCount ? `보스 ${item.bossCount}종` : "바로 달성" : "아직 안 돼요"}</option>`).join("");
   const sum = key => picks.reduce((total, item) => total + item[key], 0);
   const choose = pair ? `<div class="choose" role="group" aria-label="잡을 보스 고르기">하드 스우·데미안은 하나만 잡아도 돼요.
     ${PAIR.map(id => `<button data-action="pair" data-value="${id}" aria-pressed="${id === pair.chosen}">${bossNames[split(id)[0]]}</button>`).join("")}</div>` : "";
   const burning = !row.now && row.index === suggested && row.level < LAST_LEVEL && usualLevel(rows[now].level);
   return `<div class="head2"><h2>레벨마다 남은 보스</h2>
-      ${typing ? `<label class="other"><input id="position-level" type="text" inputmode="numeric" maxlength="3" placeholder="예: 273" aria-label="견줄 레벨">레벨</label>`
+      ${typing ? `<label class="other"><input id="position-level" type="text" inputmode="numeric" placeholder="예: 273" aria-label="견줄 레벨">레벨</label>`
         : `<label class="other">다른 레벨<select id="position">${options}<option value="type">직접 입력</option></select></label>`}</div>
     <p class="sub">${burning ? "버닝은 2레벨씩 올라서 그 칸으로 골랐어요. " : ""}눌러서 다른 레벨과 견줘 보세요.</p>
     <div class="cols${columns.some(col => Number(col.exp)) ? " has-exp" : ""}">${cells}</div>${choose}
@@ -170,6 +173,6 @@ export function boardView(build, { score }, path, { open = null, undoText = "" }
   return `<div class="head2"><h2>잡은 보스, 다음 보스</h2></div>
     <p class="sub"><b>혼자 잡은 보스만 체크하세요.</b> 연습 모드로 끝까지 잡아도 돼요.${steps.length ? "<br>번호는 다음에 잡을 순서예요." : ""}</p>
     ${bulk(build)}
-    ${undoText ? `<p class="undo"><span>${undoText}</span><button data-action="undo">되돌리기</button></p>` : ""}
+    ${undoText ? `<p class="undo"><span>${undoText}</span><button data-action="undo">되돌리기</button><button class="back-answer" data-action="tab" data-value="path">결과 보기</button></p>` : ""}
     <div class="board">${tiles}</div>`;
 }

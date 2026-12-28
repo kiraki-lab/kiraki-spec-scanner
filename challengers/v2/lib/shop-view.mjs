@@ -107,7 +107,7 @@ function row(item, count, coin) {
       <small>${coin}<span data-live="${id}price">${priceText(item, count, coin === coins[0])}</span></small>
       ${direct ? `<small class="meso" data-live="${id}direct">메소로 바로 바르면 ${mesoText(direct * (count || 1)).replace(" 메소", "")}</small>` : ""}</div>
     <div class="step">${button(-step, "−", "빼기", !count)}
-      <input type="text" inputmode="numeric" maxlength="4" data-shop="${id}" value="${count}" aria-label="${name} 살 개수">
+      <input type="text" inputmode="numeric" data-shop="${id}" value="${count}" aria-label="${name} 살 개수">
       ${button(step, "+", "담기", count === limit)}
       ${limit === null ? "" : `<button class="link" data-action="buy" data-value="${id}:max" data-live="${id}max"
         aria-label="${name} 최대로 담기" ${count === limit ? "disabled" : ""}>최대</button>`}</div></li>`;

@@ -268,6 +268,15 @@ test("기둥의 경험치는 반올림하지 않는다", () => {
   assert.match(columnsView(pathOf(b), false), /<b>285<\/b><small class="exp">49%/);
 });
 
+test("긴 경험치도 견줄 레벨 목록에서 보스 수가 보이고 점수 경계를 넘겨 반올림하지 않는다", () => {
+  const exp = "49." + "9".repeat(29);
+  const b = build({ goal: "master", bossClears: [], character: { level: 285, exp } });
+  const options = columnsView(pathOf(b), false).match(/<option[^>]* selected>[^<]+/g);
+  assert.equal(options.length, 1);
+  assert.match(options[0], />285 49\.999% · 보스 \d+종$/);
+  assert.equal(b.character.exp, exp);
+});
+
 test("난이도 칸은 난이도마다 잠금·보상·잡은 표시를 읽어 준다", () => {
   for (const level of [260, 270, 280, 290]) {
     const b = build({ character: { level, exp: "0" } });
